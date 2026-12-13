@@ -939,6 +939,46 @@ var ASK = {
     finish(w);
   }
 
+
+  /* ---- size guides: example comparisons shown under the m² and metre sliders ---- */
+  var G_ROOM = [[3, 'a small cloakroom or WC'], [4, 'a small shower room'], [6, 'a typical family bathroom'], [8, 'a large bathroom'], [12, 'a very large bathroom or wet room'], [999, 'a very large room']];
+  var G_LIVING = [[8, 'a small box room, about 2.5 x 3 m'], [12, 'a single bedroom, about 3 x 4 m'], [18, 'a double bedroom, about 3.5 x 5 m'], [25, 'a large living room, about 4 x 6 m'], [40, 'a large open-plan room, about 5 x 8 m'], [70, 'most of the ground floor of a small house'], [999, 'a whole floor of a large house']];
+  var G = {
+    'ext.area': [[12, 'a box room or utility room, about 3 x 4 m'], [20, 'a good-sized kitchen, about 4 x 5 m'], [30, 'a large kitchen-diner, about 5 x 6 m'], [40, 'a double garage, about 6 x 6 m'], [55, 'a big open-plan kitchen and living space, about 6 x 9 m'], [999, 'a very large extension, like a whole floor of a small flat']],
+    'loft.area': [[15, 'a single bedroom, about 3 x 5 m'], [24, 'a double bedroom, about 4 x 6 m'], [35, 'a bedroom with an en-suite, about 5 x 7 m'], [48, 'two bedrooms and a bathroom'], [999, 'the whole loft of a large house']],
+    'cons.area': [[8, 'a small lean-to, about 2 x 4 m'], [12, 'a small conservatory, about 3 x 4 m'], [17, 'a typical conservatory, about 3.5 x 5 m'], [25, 'a large conservatory, about 4 x 6 m'], [999, 'an extra large conservatory']],
+    'gar.area': [[10, 'a very small garage, about 2.5 x 4 m'], [16, 'a small single garage, about 2.7 x 5.5 m'], [22, 'a standard single garage, about 3 x 6 m'], [32, 'a wide single or narrow double garage'], [42, 'a standard double garage, about 6 x 6 m'], [999, 'a very large double garage']],
+    'kit.area': [[8, 'a small galley kitchen, about 2.5 x 3 m'], [12, 'an average kitchen, about 3 x 4 m'], [18, 'a large kitchen, about 3.5 x 5 m'], [28, 'a large kitchen-diner, about 4 x 7 m'], [999, 'an open-plan kitchen and living room']],
+    'bath.area': G_ROOM,
+    'dec.paint': [[12, 'one small room'], [24, 'about two bedrooms'], [40, 'about three average rooms'], [70, 'a small house, floor to ceiling'], [999, 'most of a large house']],
+    'dec.wood': [[12, 'one small room'], [24, 'about two bedrooms'], [40, 'about three average rooms'], [999, 'most of a house']],
+    'dec.skim': [[10, 'one wall of a room'], [20, 'two walls, or a ceiling'], [50, 'a whole room, walls and ceiling'], [100, 'two or three rooms'], [999, 'most of a house']],
+    'dec.replaster': [[10, 'one wall of a room'], [20, 'two walls, or a ceiling'], [50, 'a whole room, walls and ceiling'], [100, 'two or three rooms'], [999, 'most of a house']],
+    'dec.walltile': [[3, 'a kitchen splashback'], [8, 'a shower enclosure'], [15, 'a small bathroom, half height'], [30, 'a bathroom tiled floor to ceiling'], [999, 'several rooms']],
+    'dec.floortile': [[4, 'a hallway or cloakroom'], [8, 'a small bathroom or kitchen'], [15, 'a large bathroom or kitchen'], [30, 'a kitchen-diner'], [999, 'several rooms']],
+    'floor.area': [[6, 'a small hallway or landing'], [12, 'a single bedroom, about 3 x 4 m'], [20, 'a double bedroom or living room'], [35, 'a large lounge-diner'], [60, 'the whole ground floor of a small house'], [999, 'a large part of a house']],
+    'roof.area': [[10, 'a small porch or bay roof'], [20, 'a single garage roof'], [35, 'a large extension or a double garage roof'], [60, 'half the roof of a typical semi'], [110, 'the whole roof of a typical semi-detached house'], [999, 'the roof of a large detached house']],
+    'drv.area': [[10, 'a small patio, about 2.5 x 4 m'], [16, 'a parking space for one car'], [24, 'a medium patio, about 4 x 6 m'], [36, 'a parking space for two cars side by side'], [60, 'a large drive for three cars'], [999, 'a very large drive or patio']],
+    'gr.area': [[7, 'a small home office, about 2 x 3.5 m'], [12, 'a home office or studio, about 3 x 4 m'], [18, 'a large studio, about 3.5 x 5 m'], [26, 'a gym or guest room, about 4 x 6 m'], [999, 'a very large garden building']],
+    'por.area': [[2.5, 'a small porch, about 1.2 x 2 m'], [3.5, 'a standard porch, about 1.5 x 2.3 m'], [5, 'a roomy porch, about 2 x 2.5 m'], [999, 'a large porch, about 2 x 3.5 m']],
+    'wall.width': [[1, 'a doorway'], [3, 'a typical room width'], [4, 'a wide room'], [6, 'a large open-plan opening'], [999, 'most of the width of a house']],
+    'ext.gutter': [[8, 'the front of a small house'], [16, 'the front and back of a small house'], [30, 'around a small semi-detached house'], [999, 'around a large house']],
+    'roof.gutter': [[8, 'the front of a small house'], [16, 'the front and back of a small house'], [30, 'around a small semi-detached house'], [999, 'around a large house']],
+    'drv.edge': [[10, 'one side of a patio'], [20, 'two sides of a medium patio'], [40, 'the edge of a typical drive'], [999, 'a large drive or patio']],
+    'floor.skirt': [[12, 'one average bedroom'], [25, 'two bedrooms'], [50, 'a floor of a small house'], [999, 'most of a house']]
+  };
+  function sizeGuide(j, f, v) {
+    var list = G[j.id + '.' + f.id] || (f.label === 'Bathroom floor area' ? G_ROOM : null);
+    if (!list) return null;
+    var node = h('div', 'fine'), a = h('div', ''), b = h('div', '');
+    a.style.fontWeight = '700'; node.style.marginTop = '8px';
+    node.appendChild(a);
+    if (f.unit === 'm²') { b.textContent = 'To work it out, multiply the length by the width in metres. For example, a room 4 m by 5 m is 20 m².'; node.appendChild(b); }
+    function upd(x) { for (var i = 0; i < list.length; i++) if (x <= list[i][0]) { a.textContent = 'That is roughly ' + list[i][1].replace(/^about /, '') + '.'; return; } }
+    upd(v);
+    return { node: node, update: upd };
+  }
+
   function next() { qi++; render(); }
   function back() { if (qi > 0) { qi--; render(); } else { view = 'job'; render(); } }
 
@@ -959,8 +999,9 @@ var ASK = {
       var box = h('div', 'slide'), out = h('output'), inp = document.createElement('input');
       inp.type = 'range'; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.value = s[f.id]; inp.setAttribute('aria-label', f.label);
       var show = function () { out.textContent = inp.value + ' ' + unitFor(+inp.value, f.unit); };
-      show(); inp.oninput = function () { s[f.id] = +inp.value; show(); };
-      box.appendChild(out); box.appendChild(inp); w.appendChild(box);
+      var gd = sizeGuide(j, f, +inp.value);
+      show(); inp.oninput = function () { s[f.id] = +inp.value; show(); if (gd) gd.update(+inp.value); };
+      box.appendChild(out); box.appendChild(inp); w.appendChild(box); if (gd) w.appendChild(gd.node);
     } else if (f.kind === 'extra') {
       var yn = h('div', 'yn');
       [['Yes', true], ['No', false]].forEach(function (p) {
@@ -1214,8 +1255,9 @@ var ASK = {
         var sl = h('div', 'slide'), out = h('output'), inp = document.createElement('input');
         inp.type = 'range'; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.value = s[f.id]; inp.setAttribute('aria-label', f.label);
         var show = function () { out.textContent = inp.value + ' ' + unitFor(+inp.value, f.unit); };
-        show(); inp.oninput = function () { s[f.id] = +inp.value; show(); refresh(); };
-        sl.appendChild(out); sl.appendChild(inp); box.appendChild(sl);
+        var gd = sizeGuide(j, f, +inp.value);
+        show(); inp.oninput = function () { s[f.id] = +inp.value; show(); refresh(); if (gd) gd.update(+inp.value); };
+        sl.appendChild(out); sl.appendChild(inp); box.appendChild(sl); if (gd) box.appendChild(gd.node);
       } else if (f.kind === 'extra') {
         var yn = h('div', 'yn');
         [['Yes', true], ['No', false]].forEach(function (p) {
