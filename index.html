@@ -53,6 +53,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:36px}
 .nav{display:flex;gap:10px;justify-content:space-between;margin-top:22px;flex-wrap:wrap}
 .btn{font:600 1.05rem var(--display);letter-spacing:.02em;border-radius:8px;padding:12px 20px;cursor:pointer;border:1.5px solid var(--accent);background:var(--card);color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.big{font-size:1.2rem;padding:14px 26px;margin-top:18px}
 .nav.stack{flex-direction:column;align-items:stretch}
 .nav.stack .btn{width:100%;margin:0;text-align:center}
@@ -78,6 +79,10 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .range i.vat{font-weight:700;color:var(--accent)}
 .range i{font:500 1.05rem var(--body);color:var(--mute)}
 .fine{font-size:.85rem;color:var(--mute)}
+.notice{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;background:#fafafa}
+.notice h3{margin:0 0 6px;font-size:1rem}
+.notice p{margin:0 0 8px;font-size:.92rem;line-height:1.45}
+.notice p:last-child{margin-bottom:0}
 .stick{position:sticky;top:0;z-index:2;background:var(--card);padding:10px 0;margin-top:6px;border-bottom:1px solid var(--line)}
 .copybox{width:100%;margin-top:12px;font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px}
 .est{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:8px;padding:10px 14px;margin:0 0 18px;font-variant-numeric:tabular-nums}
@@ -194,8 +199,8 @@ var CONFIG = {
   showRates: false,
   /* Shows an updated estimate on every question screen. */
   showRunningTotal: true,
-  formEndpoint: '',
-  formFields: {},
+  formEndpoint: 'https://api.web3forms.com/submit',
+  formFields: { access_key: '7b7e961d-2395-496f-b559-625175e81c07', from_name: 'Caliber price estimator' },
   /* Shown to the customer after they send the quote. */
   replyTime: '1 working day',
   validDays: 30,
@@ -208,6 +213,23 @@ var CONFIG = {
   area: { CT: 1, ME: 1, TN: 1.02, DA: 1.05, BN: 1.03, SO: 1, PO: 1, SS: 1.03, CM: 1.05, CO: 0.98, RG: 1.05, OX: 1.07, HP: 1.08, SL: 1.1, GU: 1.08, RH: 1.08, BR: 1.1, KT: 1.12, CR: 1.12, SM: 1.12, TW: 1.15, SE: 1.15, SW: 1.15, EN: 1.12, IG: 1.1, RM: 1.1 },
   /* Extra charge for commercial buildings (CDM duties). A share of the job price, with a minimum in pounds. */
   cdm: { lo: 0.05, hi: 0.08, min: 500 },
+  guide: { title: 'Please read: this is a guide, not a quote', paras: [
+    'No job can be priced exactly from an online form, and most jobs need a site inspection before a fully accurate price can be given.',
+    'The figure above is a rough guide based on typical scenarios, not every scenario. Your final price could be lower or higher than this range, so please do not be put off by the numbers.',
+    'A site visit lets us see what your job really needs and give you an accurate price.' ] },
+  /* Site access and parking. Asked once per quote, on the jobs listed. mult changes the whole price: above 1 costs more, below 1 costs less. */
+  access: { jobs: ['ext', 'loft', 'cons', 'gar', 'kit', 'bath', 'roof', 'wall', 'chi', 'win', 'drv', 'gr', 'por'],
+    site: [
+      { label: 'Excellent, a vehicle can park right next to the work area', hint: 'Open drive, wide gate or open frontage', mult: 0.97 },
+      { label: 'Normal, a side gate or path we can use', hint: 'Materials can be carried in without difficulty', mult: 1 },
+      { label: 'Narrow or awkward, such as a tight passage, steps or a long carry', hint: 'Materials have to be carried a long way by hand', mult: 1.07 },
+      { label: 'Only through the house or building', hint: 'No side access, everything goes through the property', mult: 1.15 } ],
+    park: [
+      { label: 'Space for our vehicles on your drive or land', mult: 0.98 },
+      { label: 'Free street parking close by', mult: 1 },
+      { label: 'Permit, paid or restricted parking', hint: 'Permits or parking charges may be needed', mult: 1.04 },
+      { label: 'Very limited, we would have to park some distance away', hint: 'Off-site parking and extra carrying', mult: 1.08 } ] },
+  lowFactor: 0.85, /* the low end of every price range is multiplied by this (0.85 = 15% lower). Set to 1 to switch off. */
   note: 'This is a guide price, not a fixed quote. Prices are plus VAT and exclude planning and party wall fees and any hidden defects found on site. Windows, rooflights, roof covering, flooring, kitchens and tile supply are not included unless you chose them in your answers. A site visit confirms the final price.',
   minimum: 250,
   jobs: [
@@ -311,7 +333,7 @@ var CONFIG = {
       colourField('wcol', ['windows'], 'windows', WIN_COL),
       { kind: 'qty', id: 'lights', extra: true, label: 'Rooflights (supplied and fitted)', unit: 'rooflights', min: 0, max: 6, step: 1, def: 0, rate: [1700, 2200] },
       { kind: 'pickRate', id: 'floor', extra: true, label: 'Flooring', per: 'area', def: 0, options: [{ label: 'Not included, priced separately', rate: [0, 0] }].concat(FLOOR_TYPES) },
-      { kind: 'extra', id: 'paint', label: 'Painting and decorating', per: 'area', rate: [35, 60] },
+      { kind: 'extra', id: 'paint', label: 'Painting and decorating', per: 'area', rate: [35, 60], link: { job: 'dec', scope: ['paint'], set: { paint: 'area' } } },
       { kind: 'extra', id: 'door', label: 'A doorway through to the house', add: [1080, 2400] },
       { kind: 'extra', id: 'wc', label: 'A shower room or WC', add: [3360, 5000] },
     ].concat(bathFollow('w', 'wc', null, true)).concat([
@@ -331,7 +353,7 @@ var CONFIG = {
         { label: 'Mid-range', add: [6000, 12000] },
         { label: 'Premium', add: [12000, 25000] } ] },
       { kind: 'extra', id: 'wall', label: 'Remove a wall (with steel)', add: [3000, 6500] },
-      { kind: 'extra', id: 'floor', label: 'New flooring supplied and fitted', per: 'area', rate: [60, 110] },
+      { kind: 'extra', id: 'floor', label: 'New flooring supplied and fitted', per: 'area', rate: [60, 110], link: { job: 'floor', set: { area: 'area' } } },
       { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
       { kind: 'extra', id: 'splash', label: 'Tiled splashback', add: [450, 1000] },
       { kind: 'extra', id: 'rewire', label: 'Rewire the kitchen circuits', add: [1000, 2200] } ] },
@@ -353,20 +375,33 @@ var CONFIG = {
       { kind: 'pickRate', id: 'tiles', extra: true, label: 'Tile supply', per: 'area', def: 0, options: BATH_TILES },
       { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
       { kind: 'extra', id: 'rail', label: 'Heated towel rail', add: [350, 800] },
-      { kind: 'extra', id: 'plaster', label: 'Re-plaster walls and ceiling', add: [800, 1700] },
+      { kind: 'extra', id: 'plaster', label: 'Re-plaster walls and ceiling', add: [800, 1700], link: { job: 'dec', scope: ['plaster'] } },
       { kind: 'extra', id: 'elec', label: 'New lighting and electrics', add: [600, 1400] } ] },
 
-    { id: 'dec', name: 'Decorating, plastering, tiling', blurb: 'Rooms, walls and floors', fields: [
-      { kind: 'qty', id: 'paint', label: 'Painting: floor area of rooms (walls and ceiling)', unit: 'm²', min: 0, max: 200, step: 2, def: 36, rate: [35, 60] },
+    { id: 'dec', name: 'Decorating, plastering, tiling', blurb: 'Rooms, walls and floors',
+      scope: { q: 'What work do you need? Tick all that apply.', groups: [
+        { id: 'paint', label: 'Painting and decorating', hint: 'Walls, ceilings and gloss woodwork', fields: ['paint', 'wood', 'paper', 'tower', 'clear', 'floorp'] },
+        { id: 'plaster', label: 'Plastering', hint: 'Skimming or re-plastering walls and ceilings', fields: ['skim', 'reb', 'replaster', 'paper2', 'tower', 'clear', 'floorp'] },
+        { id: 'tile', label: 'Tiling', hint: 'Wall and floor tiling', fields: ['walltile', 'floortile', 'tiles'] } ] }, fields: [
+      { kind: 'qty', id: 'paint', label: 'Painting: floor area of rooms (walls and ceiling)', unit: 'm²', min: 0, max: 200, step: 1, def: 12, rate: [35, 60] },
       { kind: 'qty', id: 'wood', label: 'Gloss woodwork: floor area of rooms', unit: 'm²', min: 0, max: 200, step: 2, def: 0, rate: [12, 25] },
-      { kind: 'qty', id: 'skim', label: 'Skim existing walls and ceilings', unit: 'm²', min: 0, max: 200, step: 5, def: 20, rate: [45, 55] },
-      { kind: 'qty', id: 'replaster', label: 'Re-plaster or board and skim', unit: 'm²', min: 0, max: 200, step: 5, def: 0, rate: [45, 55] },
+      { kind: 'qty', id: 'skim', label: 'Skim existing walls and ceilings', unit: 'm²', min: 0, max: 200, step: 5, def: 15, rate: [45, 55] },
+      { kind: 'pick', id: 'reb', after: 'skim', label: 'Walls in poor condition', def: 0, options: [{ label: 'No, the walls are in sound condition', add: [0, 0] }, { label: 'Yes, some walls need reboarding first', hint: 'We strip the poor plaster, fit new plasterboard and skim', add: [0, 0] }] },
+      { kind: 'qty', id: 'replaster', after: 'reb', label: 'Reboard and skim poor walls', unit: 'm²', min: 0, max: 200, step: 5, def: 0, rate: [45, 55] },
       { kind: 'qty', id: 'walltile', label: 'Wall tiling (labour)', unit: 'm²', min: 0, max: 100, step: 1, def: 6, rate: [50, 50] },
       { kind: 'qty', id: 'floortile', label: 'Floor tiling (labour)', unit: 'm²', min: 0, max: 100, step: 1, def: 0, rate: [60, 60] },
       { kind: 'level', id: 'tiles', label: 'Tile size', applies: ['walltile', 'floortile'], def: 1, options: [
         { label: 'Large (600x600 or bigger)', mult: 0.85 }, { label: 'Standard (300x600)', mult: 1 }, { label: 'Mosaic', mult: 1, hint: '£100 per m²', override: { walltile: [100, 100], floortile: [100, 100] } } ] },
       { kind: 'extra', id: 'paper', label: 'Strip old wallpaper first', per: 'paint', rate: [10, 20] },
-      { kind: 'extra', id: 'tower', label: 'Scaffold tower for stairs or high ceilings', add: [350, 900] } ] },
+      { kind: 'extra', id: 'paper2', after: 'replaster', label: 'Strip old wallpaper before plastering', per: 'skim', rate: [10, 20] },
+      { kind: 'extra', id: 'tower', label: 'Scaffold tower for stairs or high ceilings', add: [350, 900] },
+      { kind: 'pick', id: 'clear', label: 'Furniture in the rooms', def: 0, options: [
+        { label: 'Rooms will be empty and clear', add: [0, 0] },
+        { label: 'A few items left, we move them and cover them', hint: 'Furniture moved to the middle of the room and sheeted over', add: [60, 60] },
+        { label: 'Rooms are fully furnished', hint: 'Extra time to move, protect and put back furniture', add: [250, 250] } ] },
+      { kind: 'pick', id: 'floorp', label: 'Floors', def: 0, options: [
+        { label: 'Floors will be replaced after the work', hint: 'No floor protection needed', add: [0, 0] },
+        { label: 'Floors are staying, please protect them', hint: 'Floors covered with protective sheeting throughout the work', add: [150, 150] } ] } ] },
 
     { id: 'floor', name: 'Flooring', blurb: 'Carpet, laminate, vinyl, wood, tiles', fields: [
       { kind: 'qty', id: 'area', label: 'Floor area', unit: 'm²', min: 5, max: 150, step: 1, def: 30 },
@@ -435,7 +470,10 @@ var CONFIG = {
       { kind: 'extra', id: 'outside', label: 'Outside lighting and sockets', add: [400, 1000] },
       { kind: 'extra', id: 'alarms', label: 'Mains smoke and heat alarms', add: [250, 600] } ] },
 
-    { id: 'win', name: 'Windows and doors', blurb: 'Replacement windows and doors', fields: [
+    { id: 'win', name: 'Windows and doors', blurb: 'Replacement windows and doors',
+      scope: { q: 'What would you like replaced? Tick all that apply.', groups: [
+        { id: 'windows', label: 'Windows', hint: 'Standard windows and bay windows', fields: ['windows', 'bays', 'frame', 'wcol', 'inside', 'scaf'] },
+        { id: 'doors', label: 'Doors', hint: 'Front door, patio, French or bi-fold doors', fields: ['fdoor', 'pdoor', 'bifold', 'wcol'] } ] }, fields: [
       { kind: 'qty', id: 'windows', label: 'Standard windows (supplied and fitted)', unit: 'windows', min: 0, max: 30, step: 1, def: 6, rate: [500, 1000] },
       { kind: 'qty', id: 'bays', label: 'Bay windows', unit: 'bays', min: 0, max: 4, step: 1, def: 0, rate: [1100, 2200] },
       { kind: 'level', id: 'frame', after: 'bays', label: 'Frame material', def: 0, applies: ['windows', 'bays'], options: [
@@ -494,15 +532,49 @@ var CONFIG = {
       { kind: 'extra', id: 'fdoor', label: 'A new front door', add: [900, 2000] },
       colourField('wcol', ['windows', 'fdoor'], 'fdoor', WIN_COL),
       { kind: 'extra', id: 'elec', label: 'Lighting and a socket', add: [300, 700] },
-      { kind: 'extra', id: 'tile', label: 'Floor tiling (labour)', per: 'area', rate: [60, 60] },
-      { kind: 'extra', id: 'plaster', label: 'Plastering and decorating inside', per: 'area', rate: [170, 250] },
-      { kind: 'extra', id: 'plans', label: 'Planning and building regs', add: [500, 1500] } ] }
+      { kind: 'extra', id: 'tile', label: 'Floor tiling (labour)', per: 'area', rate: [60, 60], link: { job: 'dec', scope: ['tile'], set: { floortile: 'area', walltile: 0 } } },
+      { kind: 'extra', id: 'plaster', label: 'Plastering and decorating inside', per: 'area', rate: [170, 250], link: { job: 'dec', scope: ['plaster', 'paint'] } },
+      { kind: 'extra', id: 'plans', label: 'Planning and building regs', add: [500, 1500] } ] },
+
+    { id: 'carp', name: 'Carpentry: doors, skirting, architrave', blurb: 'Internal doors, skirting, architrave, wardrobes', min: 200,
+      scope: { q: 'What carpentry work do you need? Tick all that apply.', groups: [
+        { id: 'doors', label: 'Internal doors', hint: 'Fitting or supplying and fitting, with frames and architrave if needed', fields: ['doors', 'dtype', 'bath', 'liner', 'arch', 'finish'] },
+        { id: 'skirt', label: 'Skirting boards', hint: 'New skirting, removing the old and painting', fields: ['skirt', 'stype', 'sold', 'spaint'] },
+        { id: 'ward', label: 'Built-in wardrobes', fields: ['ward'] },
+        { id: 'box', label: 'Boxing in pipes', fields: ['box'] } ] }, fields: [
+      { kind: 'qty', id: 'doors', label: 'Internal doors', unit: 'doors', min: 0, max: 20, step: 1, def: 4 },
+      { kind: 'pickRate', id: 'dtype', label: 'Doors', per: 'doors', def: 1, vol: [[4, 0.95], [8, 0.9]], options: [
+        { label: 'Fit only, you supply the doors', hint: 'We hang them, with hinges, latch and handles fitted', rate: [100, 150], floor: 100 },
+        { label: 'Supply and fit, moulded 6 panel grained door', hint: 'The most affordable supplied door', rate: [170, 260], floor: 160 },
+        { label: 'Supply and fit, white primed panel or shaker door', hint: 'Ready to paint', rate: [210, 320], floor: 190 },
+        { label: 'Supply and fit, oak veneer door', hint: 'Real oak veneer, solid core', rate: [300, 420], floor: 270 },
+        { label: 'Supply and fit, solid oak door', hint: 'Solid oak, the premium choice', rate: [450, 650], floor: 400 },
+        { label: 'Supply and fit, fire door (FD30)', hint: 'For rooms that need fire protection, such as a loft conversion stairwell', rate: [320, 520], floor: 290 } ] },
+      { kind: 'qty', id: 'bath', extra: true, label: 'Bathroom or WC doors (privacy lock and extra fitting)', unit: 'doors', min: 0, max: 6, step: 1, def: 0, rate: [40, 80] },
+      { kind: 'extra', id: 'liner', after: 'bath', label: 'New door frames (linings)', per: 'doors', rate: [70, 130] },
+      { kind: 'extra', id: 'arch', after: 'liner', label: 'New architrave around the doors', per: 'doors', rate: [75, 130] },
+      { kind: 'extra', id: 'finish', after: 'arch', label: 'Painting or finishing the doors', per: 'doors', rate: [40, 80] },
+      { kind: 'qty', id: 'skirt', label: 'Skirting boards', unit: 'metres', min: 0, max: 150, step: 1, def: 0 },
+      { kind: 'pickRate', id: 'stype', label: 'Skirting', per: 'skirt', def: 1, options: [
+        { label: 'Fit only, you supply the skirting', rate: [7, 12] },
+        { label: 'Supply and fit, MDF skirting', hint: 'Primed and ready to paint', rate: [16, 24] },
+        { label: 'Supply and fit, softwood skirting', rate: [24, 36] },
+        { label: 'Supply and fit, solid oak or hardwood skirting', rate: [34, 55] } ] },
+      { kind: 'extra', id: 'sold', after: 'stype', label: 'Remove and dispose of the old skirting', per: 'skirt', rate: [4, 8] },
+      { kind: 'extra', id: 'spaint', after: 'sold', label: 'Gloss painting the new skirting', per: 'skirt', rate: [4, 8] },
+      { kind: 'qty', id: 'ward', after: 'spaint', extra: true, label: 'Built-in wardrobes (supplied and fitted)', unit: 'wardrobes', min: 0, max: 6, step: 1, def: 0, rate: [850, 1700] },
+      { kind: 'extra', id: 'box', after: 'ward', label: 'Boxing in pipes', add: [150, 350] } ] }
   ]
 };
 /* ===== end of the block you edit ===== */
 
 /* Every job gets a skip question. The number and size of skips come from SKIP_RULES. */
 CONFIG.jobs.forEach(function (j) {
+  if (CONFIG.access.jobs.indexOf(j.id) > -1) {
+    var mk = function (a) { return a.map(function (o) { return { label: o.label, hint: o.hint, add: [0, 0], mult: o.mult }; }); };
+    j.fields.push({ kind: 'pick', id: 'access', label: 'Access to the work area', def: 1, options: mk(CONFIG.access.site) });
+    j.fields.push({ kind: 'pick', id: 'park', label: 'Parking', def: 1, options: mk(CONFIG.access.park) });
+  }
   j.skip = SKIP_RULES[j.id];
   if (j.skip) j.fields.push({ kind: 'pick', id: 'skipAccess', label: 'Skip for waste disposal', def: 1, options: [
     { label: 'No skip needed', add: [0, 0] },
@@ -602,6 +674,18 @@ var ASK = {
   'cons.wcol': { q: 'What colour windows and doors would you like?', when: function (st) { return st.windows > 0 || !!st.doors; } },
   'gar.wcol': { q: 'What colour windows would you like?', when: function (st) { return st.windows > 0; } },
   'roof.gcol': { q: 'What colour fascias, soffits and guttering?', when: function (st) { return st.gutter > 0; } },
+  'carp.doors': { q: 'How many internal doors do you need?' },
+  'carp.dtype': { q: 'What do you need for the doors?', when: function (st) { return st.doors > 0; } },
+  'carp.bath': { q: 'How many of them are bathroom or WC doors? (they need a privacy lock and extra fitting)', when: function (st) { return st.doors > 0; } },
+  'carp.liner': { q: 'Do the doors need new frames (linings)?', when: function (st) { return st.doors > 0; } },
+  'carp.arch': { q: 'Do you want new architrave around the doors?', when: function (st) { return st.doors > 0; } },
+  'carp.finish': { q: 'Do you want the doors painted or finished?', when: function (st) { return st.doors > 0; } },
+  'carp.skirt': { q: 'How many metres of skirting boards do you need?' },
+  'carp.stype': { q: 'What skirting would you like?', when: function (st) { return st.skirt > 0; } },
+  'carp.sold': { q: 'Does the old skirting need removing?', when: function (st) { return st.skirt > 0; } },
+  'carp.spaint': { q: 'Do you want the new skirting gloss painted?', when: function (st) { return st.skirt > 0; } },
+  'carp.ward': { q: 'How many built-in wardrobes would you like?' },
+  'carp.box': { q: 'Do you need pipes boxing in?' },
   'gar.regs': { q: 'Do you need building regulations sign-off?' },
   'loft.regs': { q: 'Do you need building regulations sign-off?' },
   'cons.regs': { q: 'Do you need building regulations sign-off?' },
@@ -651,14 +735,20 @@ var ASK = {
   'bath.rail': { q: 'Do you want a heated towel rail?' },
   'bath.plaster': { q: 'Do the walls and ceiling need re-plastering?' },
   'bath.elec': { q: 'Do you want new lighting and electrics?' },
-  'dec.paint': { q: 'How much floor area of rooms needs painting?' },
+  'dec.paint': { q: 'What is the total floor area of the rooms to paint? (walls and ceiling)' },
   'dec.wood': { q: 'How much floor area of rooms has woodwork to gloss?' },
   'dec.skim': { q: 'How many m² of walls and ceilings need skimming?' },
-  'dec.replaster': { q: 'How many m² need re-plastering or board and skim?' },
+  'dec.reb': { q: 'Are any walls in poor condition and need reboarding (new plasterboard) before skimming?' },
+  'dec.replaster': { q: 'How many m² of wall need reboarding? Measure the height by the width of each wall.', when: function (s) { return s.reb === 1; } },
+  'dec.paper2': { q: 'Does old wallpaper need stripping off before plastering?', when: function (s) { return s.skim > 0 && s._scope.indexOf('paint') < 0; } },
   'dec.walltile': { q: 'How many m² of wall tiling do you need?' },
   'dec.floortile': { q: 'How many m² of floor tiling do you need?' },
   'dec.tiles': { q: 'What size are the tiles?' },
   'dec.paper': { q: 'Does old wallpaper need stripping first?' },
+  'ALL.access': { q: 'What is the access like to the work area? (for materials, plant and rubble)' },
+  'ALL.park': { q: 'What is the parking like for our vehicles?' },
+  'dec.clear': { q: 'Will the rooms be empty and clear when we start?' },
+  'dec.floorp': { q: 'Are the floors being replaced after the work, or do they need protecting?' },
   'dec.tower': { q: 'Do you need a scaffold tower for stairs or high ceilings?' },
   'floor.area': { q: 'How much floor needs doing?' },
   'floor.type': { q: 'What type of flooring do you want?' },
@@ -678,7 +768,10 @@ var ASK = {
 (function () {
   var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '';
   var saveFrom = '', basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
-  function restart() { basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
+  var pending = [], linkedCur = false;
+  function restart() { before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
+  function hasAccess(j) { return CONFIG.access.jobs.indexOf(j.id) > -1; }
+  function accessAsked(j) { return basket.some(function (i) { return CONFIG.jobs[i].id !== j.id && hasAccess(CONFIG.jobs[i]); }); }
   function isFollowOn(j) { return basket.length > 0 && CONFIG.jobs[basket[0]].id !== j.id; }
   function areaFactor() { var m = /^[A-Za-z]{1,2}/.exec((contact.post || '').trim()); var f = m && CONFIG.area ? CONFIG.area[m[0].toUpperCase()] : 1; return f || 1; }
   var contact = { email: '', name: '', phone: '', post: '', notes: '', prop: '', use: '', desig: '', start: '', photos: [], miles: null, visit: false, vDate: '', vTime: 'Any time' };
@@ -694,6 +787,7 @@ var ASK = {
 
   function initState(j) {
     var s = {};
+    if (j.scope) s._scope = [];
     j.fields.forEach(function (f) {
       if (f.kind === 'qty') s[f.id] = f.def;
       else if (f.kind === 'extra') s[f.id] = false;
@@ -703,9 +797,21 @@ var ASK = {
   }
   CONFIG.jobs.forEach(initState);
 
+  var partialIds = null, partialJob = '';
+  function inScope(j, s, f) {
+    if (!j.scope) return true;
+    var inAny = false, on = false;
+    j.scope.groups.forEach(function (g) { if (g.fields.indexOf(f.id) > -1) { inAny = true; if (s._scope.indexOf(g.id) > -1) on = true; } });
+    return !inAny || on;
+  }
   function calc() {
-    var j = job(), s = state[j.id], core = [], extra = [], levels = [], specLabel = '';
+    var j = job(), s0 = state[j.id], s = s0, core = [], extra = [], levels = [], specLabel = '';
+    s = {}; for (var k in s0) s[k] = s0[k]; j.fields.forEach(function (f) { var a0 = ASK[j.id + '.' + f.id]; if (f.kind === 'qty' && (!inScope(j, s0, f) || (a0 && a0.when && !a0.when(s0)))) s[f.id] = 0; });
+    var part = !!(partialIds && j.id === partialJob);
     j.fields.forEach(function (f) {
+      if (!inScope(j, s0, f)) return;
+      if (part && partialIds.indexOf(f.id) < 0) return;
+      if (f.link) return;
       var ak = ASK[j.id + '.' + f.id];
       if (ak && ak.when && !ak.when(s)) return;
       if (f.kind === 'qty' && f.rate && s[f.id] > 0)
@@ -717,7 +823,7 @@ var ASK = {
         var o2 = f.options[s[f.id]], q = s[f.per], u = find(j, f.per);
         var plo, phi;
         if (o2.add) { plo = o2.add[0]; phi = o2.add[1]; }
-        else { plo = q * o2.rate[0]; phi = q * o2.rate[1]; if (o2.clamp) { plo = Math.min(Math.max(plo, o2.clamp[0]), o2.clamp[1]); phi = Math.min(Math.max(phi, o2.clamp[0]), o2.clamp[1]); } }
+        else { plo = q * o2.rate[0]; phi = q * o2.rate[1]; if (f.vol) { var vm = 1; f.vol.forEach(function (t) { if (q >= t[0]) vm = t[1]; }); plo = Math.max(plo * vm, o2.floor ? q * o2.floor : 0); phi = Math.max(phi * vm, o2.floor ? q * o2.floor : 0); } if (o2.clamp) { plo = Math.min(Math.max(plo, o2.clamp[0]), o2.clamp[1]); phi = Math.min(Math.max(phi, o2.clamp[0]), o2.clamp[1]); } }
         if (phi > 0) (f.extra ? extra : core).push({ fid: f.id, label: o2.label + (o2.add ? '' : ' (' + q + ' ' + unitFor(q, u.unit) + ')'), lo: plo, hi: phi });
       } else if (f.kind === 'level') {
         levels.push({ mult: f.options[s[f.id]].mult, applies: f.applies, override: f.options[s[f.id]].override }); if (!f.applies) specLabel = f.options[s[f.id]].label;
@@ -729,7 +835,7 @@ var ASK = {
         }
       }
     });
-    if (j.skip && s.skipAccess > 0) {
+    if (j.skip && s.skipAccess > 0 && !part && !s._linked) {
       var q = 0; j.skip.basis.forEach(function (id) { q += s[id] || 0; });
       var yards = q * j.skip.yd;
       if (yards > 0) {
@@ -745,7 +851,7 @@ var ASK = {
       }
     }
     var TR = CONFIG.travel;
-    if (calcOpts.first !== false && TR && TR.enabled && TR.perMile > 0 && contact.miles > TR.freeMiles) {
+    if (!part && calcOpts.first !== false && TR && TR.enabled && TR.perMile > 0 && contact.miles > TR.freeMiles) {
       var tc = Math.round((contact.miles - TR.freeMiles) * TR.perMile / 5) * 5;
       if (tc > 0) extra.push({ fixed: true, label: 'Travel (about ' + contact.miles + ' miles each way)', lo: tc, hi: tc });
     }
@@ -753,13 +859,20 @@ var ASK = {
     extra.forEach(function (l) { levels.forEach(function (lv) { if (l.fid && lv.applies && lv.applies.indexOf(l.fid) > -1) { l.lo *= lv.mult; l.hi *= lv.mult; } }); });
     var af = areaFactor();
     if (af !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) { l.lo *= af; l.hi *= af; } });
+    if (CONFIG.lowFactor && CONFIG.lowFactor !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) l.lo *= CONFIG.lowFactor; });
+    if (hasAccess(j) && s0.access != null) {
+      var am = 1, fa = find(j, 'access'), fp = find(j, 'park');
+      if (!part || partialIds.indexOf('access') > -1) am *= fa.options[s0.access].mult;
+      if (!part || partialIds.indexOf('park') > -1) am *= fp.options[s0.park].mult;
+      if (am !== 1) { var tl = 0, th = 0; core.concat(extra).forEach(function (l) { if (!l.fixed) { tl += l.lo; th += l.hi; } }); extra.push({ fixed: true, label: 'Site access and parking', lo: tl * (am - 1), hi: th * (am - 1) }); }
+    }
     if (contact.use === 'Commercial' && CONFIG.cdm) {
       var sl = 0, sh = 0; core.concat(extra).forEach(function (l) { sl += l.lo; sh += l.hi; });
-      extra.push({ label: 'Commercial site requirements (CDM: construction phase plan, welfare and site safety)', lo: Math.max(calcOpts.first === false ? 0 : CONFIG.cdm.min, sl * CONFIG.cdm.lo), hi: Math.max(calcOpts.first === false ? 0 : CONFIG.cdm.min, sh * CONFIG.cdm.hi) });
+      extra.push({ label: 'Commercial site requirements (CDM: construction phase plan, welfare and site safety)', lo: Math.max(calcOpts.first === false || part ? 0 : CONFIG.cdm.min, sl * CONFIG.cdm.lo), hi: Math.max(calcOpts.first === false || part ? 0 : CONFIG.cdm.min, sh * CONFIG.cdm.hi) });
     }
     var lines = core.concat(extra), lo = 0, hi = 0;
     lines.forEach(function (l) { lo += l.lo; hi += l.hi; });
-    var mn = j.min || CONFIG.minimum, mx = j.max || Infinity, note = '';
+    var mn = part ? 0 : (j.min || CONFIG.minimum), mx = j.max || Infinity, note = '';
     if (lo < mn) { lo = mn; note = 'A minimum price of ' + gbp(mn) + ' applies to this job.'; }
     if (hi < mn) hi = mn;
     if (hi > mx) { hi = mx; note = 'Projects above ' + gbp(mx) + ' need a site visit for an accurate price.'; }
@@ -778,6 +891,7 @@ var ASK = {
       cur = i; calcOpts.first = n === 0;
       var j = CONFIG.jobs[i];
       if (n > 0 && state[CONFIG.jobs[idx[0]].id].skipAccess != null) state[j.id].skipAccess = state[CONFIG.jobs[idx[0]].id].skipAccess;
+      if (hasAccess(j)) { var src = null; idx.slice(0, n).forEach(function (pi) { if (!src && hasAccess(CONFIG.jobs[pi])) src = CONFIG.jobs[pi]; }); if (src && src.id !== j.id) { state[j.id].access = state[src.id].access; state[j.id].park = state[src.id].park; } }
       var c = calc();
       c.lines.forEach(function (l) { if (idx.length > 1) l.label = j.name + ': ' + l.label; lines.push(l); });
       lo += c.lo; hi += c.hi; parts.push({ name: j.name, lo: c.lo, hi: c.hi, i: i });
@@ -792,7 +906,7 @@ var ASK = {
   function ordered(j) {
     var main = [], ext = [], skip = [];
     j.fields.forEach(function (f) {
-      if (f.id === 'skipAccess') skip.push(f); else if (f.kind === 'extra') ext.push(f); else main.push(f);
+      if (f.id === 'skipAccess' || f.id === 'access' || f.id === 'park') skip.push(f); else if (f.kind === 'extra') ext.push(f); else main.push(f);
     });
     var list = main.concat(ext, skip);
     list.filter(function (f) { return f.after; }).forEach(function (f) {
@@ -803,15 +917,21 @@ var ASK = {
     return list;
   }
   function visible(j) {
-    return ordered(j).filter(function (f) {
+    var kn = state[j.id]._known || [];
+    var lead = j.scope && kn.indexOf('_scope') < 0 ? [{ kind: 'scope', id: '_scope', label: 'Work needed' }] : [];
+    return lead.concat(ordered(j).filter(function (f) {
+      if (kn.indexOf(f.id) > -1) return false;
+      if ((f.id === 'access' || f.id === 'park') && accessAsked(j)) return false;
+      if (!inScope(j, state[j.id], f)) return false;
       if (f.id === 'skipAccess' && isFollowOn(j)) return false;
       var a = ASK[j.id + '.' + f.id];
       return !(a && (a.hide || (a.when && !a.when(state[j.id]))));
-    });
+    }));
   }
   function askText(j, f) {
+    if (f.kind === 'scope') return j.scope.q;
     if (f.id === 'skipAccess') return 'Where could a skip go for the waste?';
-    var a = ASK[j.id + '.' + f.id];
+    var a = ASK[j.id + '.' + f.id] || ((f.id === 'access' || f.id === 'park') && ASK['ALL.' + f.id]);
     if (a && a.q) return a.q;
     if (f.kind === 'qty') return 'What is the ' + f.label.toLowerCase() + '?';
     if (f.kind === 'extra') return 'Would you like ' + f.label.charAt(0).toLowerCase() + f.label.slice(1) + '?';
@@ -836,6 +956,7 @@ var ASK = {
     'wall.type': 1, 'wall.plaster': 1, 'wall.paint': 1, 'wall.floor': 1, 'chi.scope': 1, 'chi.plaster': 1, 'rew.scope': 1, 'rew.plaster': 1, 'rew.ev': 1, 'rew.outside': 1, 'win.frame': 1, 'win.wcol': 1, 'win.bifold': 1, 'win.pdoor': 1,
     'drv.surface': 1, 'drv.old': 1, 'drv.kerb': 1, 'drv.drain': 1, 'gr.spec': 1, 'gr.clad': 1, 'gr.doors': 1, 'gr.wc': 1, 'gr.heat': 1, 'por.type': 1, 'por.fdoor': 1, 'por.tile': 1,
     'ext.wcol': 1, 'ext.gcol': 1, 'loft.wcol': 1, 'cons.wcol': 1, 'gar.wcol': 1, 'roof.gcol': 1, 'gr.wcol': 1, 'por.wcol': 1,
+    'carp.dtype': 1, 'carp.liner': 1, 'carp.arch': 1, 'carp.finish': 1, 'carp.stype': 1, 'carp.sold': 1, 'carp.spaint': 1, 'carp.ward': 1,
     'gar.front': 1, 'gar.windows': 1, 'gar.lights': 1, 'gar.floor': 1, 'gar.paint': 1, 'gar.door': 1, 'gar.wc': 1, 'gar.ufh': 1, 'gar.heat': 1 };
   var cands = [];
   function mid() { var c = calcAll(); return (c.lo + c.hi) / 2; }
@@ -866,10 +987,15 @@ var ASK = {
   }
   function wrap() { return h('div'); }
 
+  function guideNode() {
+    var g = h('div', 'notice'); g.setAttribute('role', 'note'); g.appendChild(h('h3', '', CONFIG.guide.title));
+    CONFIG.guide.paras.forEach(function (t) { g.appendChild(h('p', '', t)); }); return g;
+  }
   function renderIntro() {
     var w = wrap();
     w.appendChild(h('h2', '', 'Get a ballpark price for your building work'));
     w.appendChild(h('p', 'mute', 'Enter your email, pick your job and answer a few quick questions, one at a time. You will see a typical price range straight away. It takes about two minutes.'));
+    w.appendChild(h('p', 'fine', 'This is a rough guide price, not a fixed quote. We confirm the exact price with a site visit.'));
     w.appendChild(btn('Get a ballpark quote', 'btn primary big', function () { view = 'details'; render(); }));
     finish(w);
   }
@@ -934,7 +1060,7 @@ var ASK = {
     nav.appendChild(btn('Add another job', 'btn', function () { view = 'job'; render(); }));
     nav.appendChild(btn('Get my final quote', 'btn primary', function () { last = calcAll(); view = 'result'; render(); }));
     w.appendChild(nav);
-    var cheap = btn('Need it cheaper? See how to save', 'btn primary', function () { cands = candidates(); saveFrom = 'more'; view = 'save'; render(); });
+    var cheap = btn('Need it cheaper? See how to save', 'btn primary', function () { snapBefore(); cands = candidates(); saveFrom = 'more'; view = 'save'; render(); });
     cheap.style.cssText = 'width:100%;margin-top:12px';
     w.appendChild(cheap);
     var nav2 = h('div', 'nav'); nav2.appendChild(btn('Change my last answers', 'btn', function () { cur = basket[basket.length - 1]; returnTo = 'more'; view = 'q'; qi = Math.max(0, visible(job()).length - 1); render(); }));
@@ -968,6 +1094,9 @@ var ASK = {
     'ext.gutter': [[8, 'the front of a small house'], [16, 'the front and back of a small house'], [30, 'around a small semi-detached house'], [999, 'around a large house']],
     'roof.gutter': [[8, 'the front of a small house'], [16, 'the front and back of a small house'], [30, 'around a small semi-detached house'], [999, 'around a large house']],
     'drv.edge': [[10, 'one side of a patio'], [20, 'two sides of a medium patio'], [40, 'the edge of a typical drive'], [999, 'a large drive or patio']],
+    'carp.doors': [[1, 'a single door'], [4, 'the doors of a flat or a couple of rooms'], [9, 'the internal doors of a typical 3-bed house'], [14, 'the doors of a larger house'], [999, 'a very large house']],
+    'carp.skirt': [[12, 'one average bedroom'], [25, 'two bedrooms'], [50, 'a floor of a small house'], [999, 'most of a house']],
+    'carp.bath': [[1, 'one bathroom door'], [2, 'a bathroom and a WC'], [999, 'several bathrooms']],
     'floor.skirt': [[12, 'one average bedroom'], [25, 'two bedrooms'], [50, 'a floor of a small house'], [999, 'most of a house']]
   };
   function sizeGuide(j, f, v) {
@@ -984,21 +1113,67 @@ var ASK = {
   }
 
   function next() { qi++; render(); }
-  function back() { if (qi > 0) { qi--; render(); } else { view = 'job'; render(); } }
+  function back() { if (qi > 0) { qi--; render(); } else { if (linkedCur) { pending = []; linkedCur = false; view = 'more'; } else view = 'job'; render(); } }
+  function queueLinks(j, qs) {
+    var st = state[j.id];
+    qs.forEach(function (f) {
+      if (!f.link || st[f.id] !== true) return;
+      var ti = -1; CONFIG.jobs.forEach(function (x, i) { if (x.id === f.link.job) ti = i; });
+      if (ti < 0 || basket.indexOf(ti) > -1 || pending.some(function (q) { return q.ti === ti; })) return;
+      pending.push({ ti: ti, pj: j.id, set: f.link.set || {}, scope: f.link.scope });
+    });
+  }
+  function nextLink() {
+    while (pending.length) {
+      var L = pending.shift(), t = CONFIG.jobs[L.ti];
+      if (basket.indexOf(L.ti) > -1) continue;
+      initState(t); var st = state[t.id], par = state[L.pj]; st._known = []; st._linked = true;
+      Object.keys(L.set).forEach(function (k) {
+        var v = L.set[k], fd = find(t, k); v = typeof v === 'string' ? par[v] : v;
+        if (fd) v = Math.min(Math.max(v, fd.min), fd.max);
+        st[k] = v; st._known.push(k);
+      });
+      if (L.scope && t.scope) { st._scope = L.scope.slice(); st._known.push('_scope'); }
+      cur = L.ti; qi = 0; view = 'q'; linkedCur = true; return true;
+    }
+    return false;
+  }
 
   function renderQuestion() {
     var j = job(), s = state[j.id], qs = visible(j);
-    if (qi >= qs.length) { if (basket.indexOf(cur) < 0) basket.push(cur); if (!quoteRef) quoteRef = makeRef(); last = calcAll(); view = returnTo || 'more'; returnTo = ''; render(); return; }
+    if (qi >= qs.length) { if (basket.indexOf(cur) < 0) basket.push(cur); if (!quoteRef) quoteRef = makeRef(); if (!linkedCur) queueLinks(j, qs); linkedCur = false; if (nextLink()) { render(); return; } last = calcAll(); view = returnTo || 'more'; returnTo = ''; render(); return; }
     var f = qs[qi], w = wrap();
-    var pr = h('div', 'prog'); pr.appendChild(h('span', '', j.name)); pr.appendChild(h('span', '', 'Question ' + (qi + 1) + ' of ' + qs.length));
+    var pr = h('div', 'prog'); pr.appendChild(h('span', '', j.name)); pr.appendChild(h('span', '', f.kind === 'scope' ? 'Your work' : 'Question ' + (qi + 1) + ' of ' + qs.length));
     var bar = h('div', 'bar'); var fill = h('i'); fill.style.width = Math.round((qi + 1) / (qs.length + 1) * 100) + '%'; bar.appendChild(fill);
     w.appendChild(pr); w.appendChild(bar);
     if (CONFIG.showRunningTotal && qi >= 1) {
-      var c = calcAll(), est = h('div', 'est'); est.appendChild(h('span', '', 'Estimate so far'));
-      est.appendChild(h('b', '', gbp(c.lo) + ' to ' + gbp(c.hi))); w.appendChild(est);
+      partialIds = qs.slice(0, qi).map(function (x) { return x.id; }); partialJob = j.id;
+      var c = calcAll(); partialIds = null; partialJob = '';
+      if (c.hi > 0) {
+        var est = h('div', 'est'); est.appendChild(h('span', '', 'Estimate so far'));
+        est.appendChild(h('b', '', gbp(c.lo) + ' to ' + gbp(c.hi))); w.appendChild(est);
+      }
     }
     w.appendChild(h('h2', '', askText(j, f)));
 
+    if (f.kind === 'scope') {
+      var sl = h('div', 'opts'), nb;
+      var sync = function () { if (nb) nb.disabled = !s._scope.length; };
+      j.scope.groups.forEach(function (g) {
+        var on = s._scope.indexOf(g.id) > -1;
+        var b = h('button', 'opt' + (on ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.appendChild(h('b', '', (on ? '\u2713 ' : '') + g.label)); if (g.hint) b.appendChild(h('small', '', g.hint));
+        b.onclick = function () {
+          var k = s._scope.indexOf(g.id); if (k > -1) s._scope.splice(k, 1); else s._scope.push(g.id);
+          var now = k < 0; b.className = 'opt' + (now ? ' on' : ''); b.setAttribute('aria-pressed', now ? 'true' : 'false');
+          b.firstChild.textContent = (now ? '\u2713 ' : '') + g.label; sync();
+        };
+        sl.appendChild(b);
+      });
+      w.appendChild(sl);
+      var nv = h('div', 'nav'); nv.appendChild(btn('Back', 'btn', back)); nb = btn('Next', 'btn primary', next); nv.appendChild(nb); sync();
+      w.appendChild(nv); finish(w); return;
+    }
     if (f.kind === 'qty') {
       var box = h('div', 'slide'), out = h('output'), inp = document.createElement('input');
       inp.type = 'range'; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.value = s[f.id]; inp.setAttribute('aria-label', f.label);
@@ -1069,9 +1244,7 @@ var ASK = {
     form.appendChild(selectField('cProp', 'Type of property', ['Please choose', 'House', 'Bungalow', 'Flat or maisonette', 'Other']));
     form.appendChild(selectField('cDesig', 'Listed or conservation area?', ['No', 'Conservation area', 'Listed building', 'Not sure']));
     form.appendChild(selectField('cStart', 'When would you like to start?', ['Please choose', 'As soon as possible', 'Within 3 months', 'In 3 to 6 months', 'Just getting a price for now'], 'wide'));
-    var ph = h('div', 'wide'), phl = h('label', '', 'Photos of the area (optional)'); phl.htmlFor = 'cPhotos';
-    var phi = document.createElement('input'); phi.type = 'file'; phi.id = 'cPhotos'; phi.accept = 'image/*'; phi.multiple = true;
-    ph.appendChild(phl); ph.appendChild(phi); ph.appendChild(h('p', 'hint', 'Up to 5 photos. They help us price your job more accurately.'));
+    var ph = h('div', 'wide'); ph.appendChild(h('p', 'hint', 'Photos of the area really help. After you finish, you will be asked to send them to us by text, WhatsApp or email.'));
     form.appendChild(ph);
     var ck = h('label', 'chk wide'); ck.htmlFor = 'cOk';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'cOk';
@@ -1093,8 +1266,7 @@ var ASK = {
       var v = $('cEmail').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { err.textContent = 'Enter a valid email address, for example name@example.com.'; return; }
       if (!$('cOk').checked) { err.textContent = 'Tick the box so we can contact you about this quote.'; return; }
-      var files = Array.prototype.slice.call($('cPhotos').files || [], 0, 5);
-      if (files.some(function (f) { return f.size > 8 * 1024 * 1024; })) { err.textContent = 'Each photo needs to be under 8 MB. Please choose smaller photos.'; return; }
+      var files = [];
       contact = { email: v, name: $('cName').value.trim(), phone: $('cPhone').value.trim(), post: $('cPost').value.trim(), notes: '',
         use: $('cUse').value === 'Please choose' ? '' : $('cUse').value, prop: $('cProp').value === 'Please choose' ? '' : $('cProp').value, desig: $('cDesig').value,
         start: $('cStart').value === 'Please choose' ? '' : $('cStart').value, photos: files.length ? files : contact.photos, miles: null, visit: contact.visit, vDate: contact.vDate, vTime: contact.vTime || 'Any time' };
@@ -1169,6 +1341,7 @@ var ASK = {
       last.parts.forEach(function (pt, n) { var row = h('div', ''); row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;padding:6px 0;' + (n ? 'border-top:1px solid var(--line)' : ''); row.appendChild(h('span', '', pt.name)); row.appendChild(h('b', '', gbp(pt.lo) + ' to ' + gbp(pt.hi))); pl.appendChild(row); });
       w.appendChild(pl);
     }
+    w.appendChild(guideNode());
     w.appendChild(h('p', 'fine', CONFIG.note));
     w.appendChild(h('p', 'ref', 'Quote reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
     w.appendChild(visitBox());
@@ -1179,7 +1352,7 @@ var ASK = {
     var good = h('button', 'opt'); good.type = 'button'; good.appendChild(h('b', '', 'Yes, this is what I was expecting'));
     good.onclick = function () { view = 'thanks'; sendQuote('Customer said the price is what they were expecting.'); render(); };
     var over = h('button', 'opt'); over.type = 'button'; over.appendChild(h('b', '', 'More than my budget. How can I save?'));
-    over.onclick = function () { cands = candidates(); saveFrom = ''; view = 'save'; render(); };
+    over.onclick = function () { snapBefore(); cands = candidates(); saveFrom = ''; view = 'save'; render(); };
     list.appendChild(good); list.appendChild(over); ask.appendChild(list); w.appendChild(ask);
     var nav = h('div', 'nav');
     nav.appendChild(btn('Add or change jobs', 'btn', function () { view = 'more'; render(); }));
@@ -1196,7 +1369,7 @@ var ASK = {
     var good = h('button', 'opt'); good.type = 'button'; good.appendChild(h('b', '', 'Yes, this is what I was expecting'));
     good.onclick = function () { view = 'thanks'; sendQuote('Customer said the price is what they were expecting.'); render(); };
     var over = h('button', 'opt'); over.type = 'button'; over.appendChild(h('b', '', 'More than my budget. How can I save?'));
-    over.onclick = function () { cands = candidates(); saveFrom = ''; view = 'save'; render(); };
+    over.onclick = function () { snapBefore(); cands = candidates(); saveFrom = ''; view = 'save'; render(); };
     list.appendChild(good); list.appendChild(over); w.appendChild(list);
     var nav = h('div', 'nav');
     nav.appendChild(btn('Back', 'btn', function () { view = 'result'; render(); }));
@@ -1217,7 +1390,8 @@ var ASK = {
     var nx = h('div', 'ask');
     nx.appendChild(h('h3', '', 'What happens next'));
     var ol = document.createElement('ol'); ol.className = 'steps';
-    ['We look over your answers' + (contact.photos.length ? ' and photos.' : '.'),
+    ['Please send photos of the area to us by text or WhatsApp on ' + CONFIG.company.phone + ', or by email to ' + CONFIG.company.email + ', quoting ' + quoteRef + '. They help us price your job more accurately.',
+     'We look over your answers and photos.',
      'We will get in touch within ' + CONFIG.replyTime + ' to talk it through.',
      contact.visit ? 'We will confirm your site visit request for ' + (contact.vDate ? fmtDate(contact.vDate) : 'a day to suit') + ' (' + contact.vTime.toLowerCase() + ') or agree a better time with you.' : 'We arrange a site visit to confirm your final price.'].forEach(function (x) { ol.appendChild(h('li', '', x)); });
     nx.appendChild(ol);
@@ -1306,10 +1480,37 @@ var ASK = {
     if (contact.notes) t.push('Notes: ' + contact.notes);
     return t.join('\n');
   }
+  var before = null;
+  function snapBefore() {
+    if (before) return;
+    var c = calcAll(), st = {};
+    basket.forEach(function (i) { var j = CONFIG.jobs[i], o = {}; Object.keys(state[j.id]).forEach(function (k) { var v = state[j.id][k]; o[k] = Array.isArray(v) ? v.slice() : v; }); st[j.id] = o; });
+    before = { lo: c.lo, hi: c.hi, st: st };
+  }
+  function describeVal(f, v) {
+    if (f.kind === 'extra') return v ? 'Yes' : 'No';
+    if (f.kind === 'qty') return v + ' ' + unitFor(v, f.unit);
+    return f.options[v] ? f.options[v].label : String(v);
+  }
+  function changesText() {
+    var out = [];
+    basket.forEach(function (i) {
+      var j = CONFIG.jobs[i], old = before.st[j.id]; if (!old) return;
+      j.fields.forEach(function (f) {
+        if (f.kind === 'scope' || f.id.charAt(0) === '_') return;
+        if (state[j.id][f.id] !== old[f.id] && old[f.id] != null) out.push('  ' + j.name + ' - ' + f.label + ': ' + describeVal(f, old[f.id]) + ' changed to ' + describeVal(f, state[j.id][f.id]));
+      });
+    });
+    return out;
+  }
   function ownerText(feedback) {
     var t = ['Website quote request: ' + jobNames(), enquiryOnly ? 'No price shown to customer: work not listed' : 'Estimated range shown to customer: ' + gbp(last.lo) + ' to ' + gbp(last.hi) + ' (excluding VAT)'];
     if (!enquiryOnly && last.parts && last.parts.length > 1) last.parts.forEach(function (pt) { t.push('  ' + pt.name + ': ' + gbp(pt.lo) + ' to ' + gbp(pt.hi)); });
     if (feedback) t.push('Customer response: ' + feedback);
+    if (before && !enquiryOnly && (before.lo !== last.lo || before.hi !== last.hi)) {
+      t.push('PRICE CHANGED: first shown ' + gbp(before.lo) + ' to ' + gbp(before.hi) + ', after the customer changed their choices ' + gbp(last.lo) + ' to ' + gbp(last.hi) + ' (the final price they agreed to above)');
+      var ch = changesText(); if (ch.length) { t.push('Choices they changed to bring the price down:'); ch.forEach(function (x) { t.push(x); }); }
+    }
     t.push('');
     last.lines.forEach(function (l) { var a = snap(l.lo, false), b = snap(l.hi, true); t.push('- ' + l.label + ': ' + gbp(a) + (a === b ? '' : ' to ' + gbp(b))); });
     t.push('', 'Email: ' + contact.email, 'Name: ' + (contact.name || '-'), 'Phone: ' + (contact.phone || '-'), 'Postcode: ' + (contact.post || '-'));
@@ -1325,8 +1526,9 @@ var ASK = {
     var ep = CONFIG.formEndpoint; if (!enquiryOnly) last = calcAll();
     if (!ep) { sendState = ''; return; }
     sendState = 'sending';
-    var body = { email: contact.email, _replyto: contact.email, _subject: enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + ' ' + gbp(last.lo) + ' to ' + gbp(last.hi),
+    var body = { email: contact.email, _replyto: contact.email, _subject: enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + (before && (before.lo !== last.lo || before.hi !== last.hi) ? ' (price amended) ' : ' ') + gbp(last.lo) + ' to ' + gbp(last.hi),
       name: contact.name, phone: contact.phone, postcode: contact.post, notes: contact.notes, message: ownerText(feedback) };
+    body.subject = body._subject;
     Object.keys(CONFIG.formFields || {}).forEach(function (k) { body[k] = CONFIG.formFields[k]; });
     body.building_use = contact.use; body.property = contact.prop; body.conservation_or_listed = contact.desig; body.start = contact.start; body.quote_reference = quoteRef; body.site_visit_requested = contact.visit ? ((contact.vDate || 'no date given') + ', ' + contact.vTime) : 'No';
     var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, contact.photos.length ? 40000 : 10000), opts;
