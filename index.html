@@ -71,7 +71,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .form input,.form textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:11px 12px}
 .chk{display:flex;gap:8px;align-items:flex-start}
 .form .chk{font-weight:400;color:var(--mute)}
-.chk input{width:auto;margin-top:4px;accent-color:var(--accent)}
+.chk input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
 .err{color:#b3261e;font-size:.92rem;min-height:1.3em;margin:10px 0 0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .err{color:#ff9a90}}
 :root[data-theme="dark"] .err{color:#ff9a90}
@@ -82,6 +82,12 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .points{list-style:none;margin:16px 0 20px;padding:0}
 .points li{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:.98rem}
 .points .tick{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.8rem;flex:none}
+.visit{background:#e9edf1;border:2px solid var(--accent);border-radius:12px;padding:16px;margin:16px 0}
+.visit h3{margin:0 0 2px;font-size:1.1rem}
+.visit .sub{margin:0 0 12px;font-size:.92rem;color:var(--mute)}
+.visit .vlab{display:flex;gap:12px;align-items:center;cursor:pointer;font-weight:700;background:#fff;border-radius:10px;padding:12px 14px}
+.visit .vlab input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--accent)}
+.visit input[type=date],.visit select{background:#fff}
 .notice{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;background:#fafafa}
 .notice h3{margin:0 0 6px;font-size:1rem}
 .notice p{margin:0 0 8px;font-size:.92rem;line-height:1.45}
@@ -234,7 +240,7 @@ var CONFIG = {
       { label: 'Permit, paid or restricted parking', hint: 'Permits or parking charges may be needed', mult: 1.04 },
       { label: 'Very limited, we would have to park some distance away', hint: 'Off-site parking and extra carrying', mult: 1.08 } ] },
   lowFactor: 0.85, /* the low end of every price range is multiplied by this (0.85 = 15% lower). Set to 1 to switch off. */
-  note: 'This is a guide price, not a fixed quote. Prices are plus VAT and exclude planning and party wall fees and any hidden defects found on site. Windows, rooflights, roof covering, flooring, kitchens and tile supply are not included unless you chose them in your answers. A site visit confirms the final price.',
+  note: 'Prices are plus VAT and exclude planning and party wall fees and any hidden defects found on site. Windows, rooflights, roof covering, flooring, kitchens and tile supply are not included unless you chose them in your answers. A site visit confirms the final price.',
   minimum: 250,
   jobs: [
     { id: 'ext', name: 'Extension', blurb: 'Rear, side or double-storey', fields: [
@@ -1009,7 +1015,7 @@ var ASK = {
 
   function renderJobs() {
     var w = wrap(), more = basket.length > 0;
-    w.appendChild(h('h2', '', more ? 'Which other job would you like to add?' : 'What job would you like a quote for?'));
+    w.appendChild(h('h2', '', more ? 'Which other job would you like to add?' : 'What job would you like an estimate for?'));
     var list = h('div', 'opts');
     CONFIG.jobs.forEach(function (j, i) {
       if (basket.indexOf(i) > -1) return;
@@ -1047,11 +1053,11 @@ var ASK = {
 
   function renderMore() {
     var w = wrap(); last = calcAll();
-    w.appendChild(h('h2', '', 'Is there any other work you would like to add to this quote?'));
-    w.appendChild(h('p', 'mute', 'Many of our customers combine jobs, for example a kitchen with a bathroom or an extension with new flooring. Add as many as you like and you will get one combined quote.'));
+    w.appendChild(h('h2', '', 'Is there any other work you would like to add to this estimate?'));
+    w.appendChild(h('p', 'mute', 'Many of our customers combine jobs, for example a kitchen with a bathroom or an extension with new flooring. Add as many as you like and you will get one combined estimate.'));
     var rn = rangeNode(); rn.classList.add('stick'); w.appendChild(rn);
     var box = h('div', 'card');
-    box.appendChild(h('h3', '', 'Your quote so far'));
+    box.appendChild(h('h3', '', 'Your estimate so far'));
     last.parts.forEach(function (pt) {
       var row = h('div', ''); row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)';
       var l = h('div', ''); l.appendChild(h('b', '', pt.name)); l.appendChild(h('div', 'fine', gbp(pt.lo) + ' to ' + gbp(pt.hi)));
@@ -1063,15 +1069,18 @@ var ASK = {
     var nt = h('label', ''); nt.style.cssText = 'display:block;margin-top:14px'; nt.appendChild(h('span', 'fine', 'Anything else, or a job that is not listed? Tell us here (optional).'));
     var ta = document.createElement('textarea'); ta.rows = 3; ta.style.cssText = 'width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:6px'; ta.value = contact.notes || '';
     ta.oninput = function () { contact.notes = ta.value; }; nt.appendChild(ta); w.appendChild(nt);
-    var nav = h('div', 'nav');
-    nav.appendChild(btn('Add another job', 'btn', function () { view = 'job'; render(); }));
-    nav.appendChild(btn('Get my final quote', 'btn primary', function () { last = calcAll(); view = 'result'; render(); }));
-    w.appendChild(nav);
-    var cheap = btn('Need it cheaper? See how to save', 'btn primary', function () { snapBefore(); cands = candidates(); saveFrom = 'more'; view = 'save'; render(); });
-    cheap.style.cssText = 'width:100%;margin-top:12px';
+    var go = btn('Get my final estimate', 'btn primary', function () { last = calcAll(); view = 'result'; render(); });
+    go.style.cssText = 'width:100%;margin-top:16px';
+    w.appendChild(go);
+    var add = btn('Add another job', 'btn', function () { view = 'job'; render(); });
+    add.style.cssText = 'width:100%;margin-top:10px';
+    w.appendChild(add);
+    var cheap = btn('Need it cheaper? See how to save', 'btn', function () { snapBefore(); cands = candidates(); saveFrom = 'more'; view = 'save'; render(); });
+    cheap.style.cssText = 'width:100%;margin-top:10px';
     w.appendChild(cheap);
-    var nav2 = h('div', 'nav'); nav2.appendChild(btn('Change my last answers', 'btn', function () { cur = basket[basket.length - 1]; returnTo = 'more'; view = 'q'; qi = Math.max(0, visible(job()).length - 1); render(); }));
-    w.appendChild(nav2);
+    var chg = btn('Change my last answers', 'btn', function () { cur = basket[basket.length - 1]; returnTo = 'more'; view = 'q'; qi = Math.max(0, visible(job()).length - 1); render(); });
+    chg.style.cssText = 'width:100%;margin-top:10px;border-color:transparent;text-decoration:underline';
+    w.appendChild(chg);
     finish(w);
   }
 
@@ -1238,28 +1247,28 @@ var ASK = {
   }
   function renderDetails() {
     var w = wrap();
-    w.appendChild(h('h2', '', 'First, where can we send your quote?'));
+    w.appendChild(h('h2', '', 'First, a few details'));
     w.appendChild(h('p', 'mute', CONFIG.formEndpoint
-      ? 'Enter your email address so we can send your quote to ' + CONFIG.company.name + ' once you are happy with the price. Then pick your job and answer a few quick questions.'
-      : 'Enter your email address, then pick your job and answer a few quick questions.'));
+      ? 'We need a few details so we can price your job accurately and get back to you. Your estimate appears on screen, and is only sent to ' + CONFIG.company.name + ' when you are happy with it.'
+      : 'We need a few details so we can price your job accurately. Then pick your job and answer a few quick questions.'));
     var form = document.createElement('form'); form.noValidate = true; form.className = 'form';
     form.appendChild(field('cEmail', 'Email address (required)', 'email', 'wide'));
-    form.appendChild(field('cName', 'Your name', 'text'));
-    form.appendChild(field('cPhone', 'Phone number', 'tel'));
-    form.appendChild(field('cPost', 'Postcode of the job', 'text', 'wide'));
-    form.appendChild(selectField('cUse', 'Is the building domestic or commercial?', ['Please choose', 'Domestic', 'Commercial'], 'wide'));
-    form.appendChild(selectField('cProp', 'Type of property', ['Please choose', 'House', 'Bungalow', 'Flat or maisonette', 'Other']));
+    form.appendChild(field('cName', 'Your name (required)', 'text'));
+    form.appendChild(field('cPhone', 'Phone number (required)', 'tel'));
+    form.appendChild(field('cPost', 'Postcode of the job (required, it affects the price)', 'text', 'wide'));
+    form.appendChild(selectField('cUse', 'Is the building domestic or commercial? (optional)', ['Please choose', 'Domestic', 'Commercial'], 'wide'));
+    form.appendChild(selectField('cProp', 'Type of property (optional)', ['Please choose', 'House', 'Bungalow', 'Flat or maisonette', 'Other']));
     form.appendChild(selectField('cDesig', 'Listed or conservation area?', ['No', 'Conservation area', 'Listed building', 'Not sure']));
     form.appendChild(selectField('cStart', 'When would you like to start?', ['Please choose', 'As soon as possible', 'Within 3 months', 'In 3 to 6 months', 'Just getting a price for now'], 'wide'));
     var ph = h('div', 'wide'); ph.appendChild(h('p', 'hint', 'Photos of the area really help. After you finish, you will be asked to send them to us by text, WhatsApp or email.'));
     form.appendChild(ph);
     var ck = h('label', 'chk wide'); ck.htmlFor = 'cOk';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'cOk';
-    ck.appendChild(cb); ck.appendChild(h('span', '', 'I am happy for ' + CONFIG.company.name + ' to contact me about this quote.'));
+    ck.appendChild(cb); ck.appendChild(h('span', '', 'I am happy for ' + CONFIG.company.name + ' to contact me about this estimate.'));
     form.appendChild(ck);
-    if (CONFIG.privacyUrl) { var pv = h('p', 'hint wide'); pv.appendChild(document.createTextNode('We use your details only to prepare and follow up this quote. See our ')); var pa = h('a', '', 'Privacy Policy'); pa.href = CONFIG.privacyUrl; pa.target = '_blank'; pa.rel = 'noopener'; pv.appendChild(pa); pv.appendChild(document.createTextNode('.')); form.appendChild(pv); }
+    if (CONFIG.privacyUrl) { var pv = h('p', 'hint wide'); pv.appendChild(document.createTextNode('We use your details only to prepare and follow up this estimate. See our ')); var pa = h('a', '', 'Privacy Policy'); pa.href = CONFIG.privacyUrl; pa.target = '_blank'; pa.rel = 'noopener'; pv.appendChild(pa); pv.appendChild(document.createTextNode('.')); form.appendChild(pv); }
     var err = h('p', 'err wide'); err.setAttribute('role', 'alert'); form.appendChild(err);
-    var sub = h('button', 'btn primary big wide', 'Start my quote'); sub.type = 'submit'; form.appendChild(sub);
+    var sub = h('button', 'btn primary big wide', 'Start my estimate'); sub.type = 'submit'; form.appendChild(sub);
     w.appendChild(form);
     var nav = h('div', 'nav'); nav.appendChild(btn('Back', 'btn', function () { view = 'intro'; render(); }));
     w.appendChild(nav);
@@ -1273,7 +1282,10 @@ var ASK = {
       e.preventDefault();
       var v = $('cEmail').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { err.textContent = 'Enter a valid email address, for example name@example.com.'; return; }
-      if (!$('cOk').checked) { err.textContent = 'Tick the box so we can contact you about this quote.'; return; }
+      if (!$('cName').value.trim()) { err.textContent = 'Enter your name so we know who to ask for when we call.'; return; }
+      if ($('cPhone').value.replace(/\D/g, '').length < 10) { err.textContent = 'Enter a phone number we can reach you on, including the area code.'; return; }
+      if ($('cPost').value.trim().length < 5) { err.textContent = 'Enter the postcode of the job so we can price it accurately.'; return; }
+      if (!$('cOk').checked) { err.textContent = 'Tick the box so we can contact you about this estimate.'; return; }
       var files = [];
       contact = { email: v, name: $('cName').value.trim(), phone: $('cPhone').value.trim(), post: $('cPost').value.trim(), notes: '',
         use: $('cUse').value === 'Please choose' ? '' : $('cUse').value, prop: $('cProp').value === 'Please choose' ? '' : $('cProp').value, desig: $('cDesig').value,
@@ -1307,7 +1319,7 @@ var ASK = {
     var r = h('div', 'range'); r.appendChild(h('span', '', gbp(last.lo))); r.appendChild(h('i', '', 'to')); r.appendChild(h('span', '', gbp(last.hi))); r.appendChild(h('i', 'vat', '+ VAT')); return r;
   }
   function copyBtn(cls) {
-    var cp = btn('Copy my quote', 'btn ' + (cls || ''), function () {
+    var cp = btn('Copy my estimate', 'btn ' + (cls || ''), function () {
       function fail() {
         cp.textContent = 'Could not copy. Select the text below';
         if (document.getElementById('copyBox')) return;
@@ -1323,10 +1335,12 @@ var ASK = {
 
   function fmtDate(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } }
   function visitBox() {
-    var vb = h('div', 'card');
-    var vl = h('label', ''); vl.style.cssText = 'display:flex;gap:10px;align-items:flex-start;cursor:pointer';
-    var vc = document.createElement('input'); vc.type = 'checkbox'; vc.checked = contact.visit; vc.style.marginTop = '4px';
-    vl.appendChild(vc); vl.appendChild(h('span', '', 'I would also like to request a free site visit'));
+    var vb = h('div', 'visit');
+    vb.appendChild(h('h3', '', 'Free site visit'));
+    vb.appendChild(h('p', 'sub', 'The best way to get an exact price. No obligation.'));
+    var vl = h('label', 'vlab');
+    var vc = document.createElement('input'); vc.type = 'checkbox'; vc.checked = contact.visit;
+    vl.appendChild(vc); vl.appendChild(h('span', '', 'Yes, I would like to request a free site visit'));
     vb.appendChild(vl);
     var vf = h('div', ''); vf.style.cssText = 'margin-top:10px;display:' + (contact.visit ? 'block' : 'none');
     var vd = document.createElement('input'); vd.type = 'date'; vd.value = contact.vDate; vd.min = new Date().toISOString().slice(0, 10); vd.style.cssText = 'width:100%;margin-bottom:8px';
@@ -1351,7 +1365,7 @@ var ASK = {
     }
     w.appendChild(guideNode());
     w.appendChild(h('p', 'fine', CONFIG.note));
-    w.appendChild(h('p', 'ref', 'Quote reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
+    w.appendChild(h('p', 'ref', 'Reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
     w.appendChild(visitBox());
     var ask = h('div', 'ask');
     ask.appendChild(h('h3', '', 'Is this the figure you were expecting?'));
@@ -1388,13 +1402,13 @@ var ASK = {
   function renderThanks() {
     var w = wrap(), t;
     w.appendChild(h('h2', '', 'Thank you'));
-    if (sendState === 'sent') t = 'Your quote has been sent to ' + CONFIG.company.name + '. We will be in touch to talk it through and arrange a site visit to confirm the price.';
-    else if (sendState === 'sending') t = 'Sending your quote to ' + CONFIG.company.name + '...';
-    else if (sendState === 'failed') t = 'We could not send this automatically. Please copy your quote below and email it to ' + CONFIG.company.email + '.';
-    else t = 'To send your quote to us, copy it below and email it to ' + CONFIG.company.email + '.';
+    if (sendState === 'sent') t = 'Your estimate has been sent to ' + CONFIG.company.name + '. We will be in touch to talk it through and arrange a site visit to confirm the price.';
+    else if (sendState === 'sending') t = 'Sending your estimate to ' + CONFIG.company.name + '...';
+    else if (sendState === 'failed') t = 'We could not send this automatically. Please copy your estimate below and email it to ' + CONFIG.company.email + '.';
+    else t = 'To send your estimate to us, copy it below and email it to ' + CONFIG.company.email + '.';
     w.appendChild(h('p', 'mute', t));
     if (!enquiryOnly) w.appendChild(rangeNode());
-    w.appendChild(h('p', 'ref', 'Quote reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
+    w.appendChild(h('p', 'ref', 'Reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
     var nx = h('div', 'ask');
     nx.appendChild(h('h3', '', 'What happens next'));
     var ol = document.createElement('ol'); ol.className = 'steps';
@@ -1407,7 +1421,7 @@ var ASK = {
     var brow = h('div', 'nav'); brow.appendChild(book); nx.appendChild(brow);
     w.appendChild(nx);
     var man = h('div', 'mute');
-    man.appendChild(h('h3', '', 'Keep a copy of your quote'));
+    man.appendChild(h('h3', '', 'Keep a copy of your estimate'));
     var row = h('div', 'nav');
     row.appendChild(copyBtn(''));
     row.appendChild(btn('Save as a file', 'btn', function () {
