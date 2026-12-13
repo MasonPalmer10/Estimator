@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building price estimator</title>
+<meta name="claude:search" content="A price estimator for a residential builder. A customer clicks to get a ballpark quote, picks a job (extension, loft conversion, kitchen, bathroom, decorating, plastering, tiling, flooring or roofing) and answers questions one at a time. They enter their email address to see a price range. They can copy an enquiry to send to the builder. Also called a quote calculator or cost estimator.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Marcellus&display=swap" rel="stylesheet">
+<style>
+/* Layout: form column on the left, sticky estimate card on the right; one column with a bottom bar on phones. */
+:root{--bg:#f1f1f0;--card:#fff;--ink:#26292d;--mute:#62666b;--line:#d8d9db;--accent:#52575d;--accent-ink:#fff;--hi:#f2b705;--soft:#e7e8e9;--display:'Barlow Semi Condensed','Arial Narrow',sans-serif;--body:'Barlow',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16171a;--card:#202225;--ink:#ececed;--mute:#a0a3a8;--line:#34373b;--accent:#b8bcc2;--accent-ink:#16171a;--hi:#f2b705;--soft:#2b2d31;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16171a;--card:#202225;--ink:#ececed;--mute:#a0a3a8;--line:#34373b;--accent:#b8bcc2;--accent-ink:#16171a;--hi:#f2b705;--soft:#2b2d31;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#fff;color:#26292d;border-bottom:6px solid var(--accent)}
+.top .in{max-width:680px;margin:0 auto;padding:18px 16px;display:flex;gap:6px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top .co{font-family:var(--display);font-weight:700;font-size:1.35rem;letter-spacing:.03em;text-transform:uppercase}
+.top .tag{font-size:.95rem;color:#62666b}
+.top .in{flex-direction:column;align-items:center;gap:2px;padding:14px 16px 12px;text-align:center}
+.top .brand{display:flex;flex-direction:column;align-items:center}
+.top .logo{display:block;height:88px;width:auto;mix-blend-mode:multiply}
+.top .b1{font-family:'Marcellus','Optima','Trajan Pro',Georgia,serif;font-size:1.9rem;letter-spacing:.34em;margin-right:-.34em;line-height:1;color:#1d1f22;margin-top:4px}
+.top .b2{font-family:'Marcellus','Optima',Georgia,serif;font-size:.9rem;letter-spacing:.62em;margin-right:-.62em;line-height:1;margin-top:8px;color:#9a9ea3}
+.top .tag{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);width:100%;max-width:340px;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase}
+main{max-width:680px;margin:0 auto;padding:20px 16px 48px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 20px}
+.card h2{font-size:clamp(1.5rem,5vw,1.9rem);font-weight:700;outline:none}
+.card p{margin:10px 0 0}
+.mute{color:var(--mute)}
+.prog{display:flex;justify-content:space-between;gap:12px;color:var(--mute);font-size:.88rem;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-bottom:20px}
+.bar i{display:block;height:100%;background:var(--hi);width:0;transition:width .25s}
+.opts{display:grid;gap:10px;margin-top:18px}
+.opt{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer}
+.opt b{display:block;font:600 1.1rem/1.25 var(--display)}
+.opt small{display:block;color:var(--mute);font-size:.88rem;margin-top:3px}
+.opt.on{border-color:var(--accent);background:var(--soft);box-shadow:inset 4px 0 0 var(--hi)}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.yn .opt{text-align:center}
+.slide{margin-top:20px}
+.slide output{display:block;font:700 2.2rem/1.1 var(--display);color:var(--accent);font-variant-numeric:tabular-nums;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--accent);height:36px}
+.nav{display:flex;gap:10px;justify-content:space-between;margin-top:22px;flex-wrap:wrap}
+.btn{font:600 1.05rem var(--display);letter-spacing:.02em;border-radius:8px;padding:12px 20px;cursor:pointer;border:1.5px solid var(--accent);background:var(--card);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.big{font-size:1.2rem;padding:14px 26px;margin-top:18px}
+.nav.stack{flex-direction:column;align-items:stretch}
+.nav.stack .btn{width:100%;margin:0;text-align:center}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.form .wide{grid-column:1/-1}
+@media (max-width:520px){.form{grid-template-columns:1fr}}
+.form label{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
+.form select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:11px 12px}
+.form input[type=file]{padding:9px 10px}
+.form .hint{font-size:.82rem;color:var(--mute);margin:4px 0 0}
+.steps{margin:10px 0 0;padding-left:20px}.steps li{margin:6px 0}
+.mute h3{margin-top:24px}
+.ref{font-size:.85rem;color:var(--mute);margin:6px 0 0}
+a.btn{display:inline-block;text-decoration:none;text-align:center}
+.form input,.form textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:11px 12px}
+.chk{display:flex;gap:8px;align-items:flex-start}
+.form .chk{font-weight:400;color:var(--mute)}
+.chk input{width:auto;margin-top:4px;accent-color:var(--accent)}
+.err{color:#b3261e;font-size:.92rem;min-height:1.3em;margin:10px 0 0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .err{color:#ff9a90}}
+:root[data-theme="dark"] .err{color:#ff9a90}
+.range{font-family:var(--display);font-weight:700;font-size:clamp(2rem,9vw,2.8rem);line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;margin-top:14px}
+.range i.vat{font-weight:700;color:var(--accent)}
+.range i{font:500 1.05rem var(--body);color:var(--mute)}
+.fine{font-size:.85rem;color:var(--mute)}
+.stick{position:sticky;top:0;z-index:2;background:var(--card);padding:10px 0;margin-top:6px;border-bottom:1px solid var(--line)}
+.copybox{width:100%;margin-top:12px;font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px}
+.est{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:8px;padding:10px 14px;margin:0 0 18px;font-variant-numeric:tabular-nums}
+.est span{color:var(--mute);font-size:.88rem}
+.est b{font:700 1.3rem var(--display);color:var(--accent)}
+.sv{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+.sv h3{font:600 1.2rem/1.25 var(--display)}
+.sv .opts{margin-top:10px}
+.sv .slide{margin-top:10px}
+.sv .slide output{font-size:1.6rem}
+.ask{margin-top:24px;background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:20px 16px 16px}
+.ask h3{font:700 1.6rem/1.15 var(--display);text-align:center}
+.ask .mute,.ask .fine{color:var(--accent-ink);opacity:.95}
+.ask .btn{background:var(--card);color:var(--ink);border-color:transparent;width:100%;text-align:center}
+.ask .sub{text-align:center;margin:6px 0 0;opacity:.9;font-size:.95rem}
+.ask .opt{border-color:transparent;text-align:center;padding:16px}
+.ask .opt b{font-size:1.2rem}
+</style>
+
+<header class="top"><div class="in">
+  <div class="brand"><img class="logo" alt="" src="data:image/png;base64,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"><div class="b1" id="coName">CALIBER</div><div class="b2">BUILDERS</div></div>
+  <div class="tag">Building price estimator</div>
+</div></header>
+
+<main><div class="card" id="app" aria-live="polite"></div></main>
+
+<script>
+
+/* ===== EDIT THIS BLOCK: your details and your rates =====
+   Every [low, high] pair is a price in pounds. 
+   Based on 2026 South East England guide rates. Swap in your own before this goes live. */
+var FLOOR_TYPES = [
+  { label: 'Carpet (standard)', hint: 'Supplied and fitted, £50 per m²', rate: [50, 50] },
+  { label: 'Laminate (standard)', hint: 'Supplied and fitted, £60 per m²', rate: [60, 60] },
+  { label: 'Luxury vinyl tile (LVT)', hint: 'Supplied and fitted, £60 per m²', rate: [60, 60] },
+  { label: 'Engineered wood', hint: 'Supplied and fitted, £130 per m²', rate: [130, 130] },
+  { label: 'Engineered wood, fitting only', hint: 'Customer supplies the boards, £80 per m²', rate: [80, 80] },
+  { label: 'Solid hardwood', hint: 'Supplied and fitted, £159 per m²', rate: [159, 159] },
+  { label: 'Floor tiles, labour only', hint: '£60 per m². Tiles are extra', rate: [60, 60] }
+];
+var BATH_SAN = [
+  { label: 'Customer supplies their own', add: [0, 0] },
+  { label: 'Standard range', hint: 'About £2,500 to £3,000', add: [2500, 3000] },
+  { label: 'Mid-range', hint: 'About £4,000', add: [3500, 4500] },
+  { label: 'High-end', hint: 'From £8,000, up to £15,000 or more', add: [8000, 15000] } ];
+var BATH_WALL = [
+  { label: 'Tiled walls and floor', hint: 'Tiling labour. Tiles are extra', rate: [235, 235] },
+  { label: 'Waterproof aqua panels on the walls', hint: 'Panels supplied and fitted, with a tiled floor', rate: [300, 420] } ];
+var BATH_TILES = [
+  { label: 'Customer supplies the tiles', rate: [0, 0] },
+  { label: 'We supply standard tiles', rate: [110, 220] },
+  { label: 'We supply premium tiles', rate: [250, 450] } ];
+/* The follow-up questions that come after any "do you want a bathroom?" yes/no, so a bathroom built inside another job is priced like the Bathroom job. */
+function bathFollow(p, after, per, withSize) {
+  var f = [], prev = after;
+  function add(o) { o.after = prev; prev = o.id; f.push(o); }
+  if (withSize) { add({ kind: 'qty', id: p + 'size', label: 'Bathroom floor area', unit: 'm²', min: 2, max: 12, step: 1, def: 4 }); per = p + 'size'; }
+  add({ kind: 'pick', id: p + 'san', label: 'Sanitaryware (bath, shower, toilet, basin)', def: 1, options: BATH_SAN });
+  add({ kind: 'pickRate', id: p + 'wall', extra: true, label: 'Wall finish', per: per, def: 0, options: BATH_WALL });
+  add({ kind: 'pickRate', id: p + 'tiles', extra: true, label: 'Tile supply', per: per, def: 0, options: BATH_TILES });
+  return f;
+}
+function bathAsk(job, p, base, withSize) {
+  var on = function (st) { return !!st[base]; };
+  if (withSize) ASK[job + '.' + p + 'size'] = { q: 'How big is the bathroom (floor area)?', when: on };
+  ASK[job + '.' + p + 'san'] = { q: 'Which sanitaryware do you want?', when: on };
+  ASK[job + '.' + p + 'wall'] = { q: 'Would you like tiled walls or waterproof aqua panels?', when: on };
+  ASK[job + '.' + p + 'tiles'] = { q: 'Who supplies the tiles?', when: function (st) { return !!st[base] && st[p + 'wall'] === 0; } };
+}
+var WIN_COL = [
+  { label: 'White', hint: 'The standard colour', mult: 1 },
+  { label: 'Grey (anthracite or slate)', hint: 'A popular modern colour', mult: 1.12 },
+  { label: 'Black', hint: 'Black costs more than white', mult: 1.2 },
+  { label: 'Woodgrain', hint: 'Oak or rosewood effect', mult: 1.15 } ];
+var TRIM_COL = [
+  { label: 'White', hint: 'The standard colour', mult: 1 },
+  { label: 'Grey (anthracite)', hint: 'A popular modern colour', mult: 1.1 },
+  { label: 'Black', hint: 'Black costs more than white', mult: 1.2 },
+  { label: 'Woodgrain', hint: 'Golden oak, rosewood or black ash effect', mult: 1.15 } ];
+function colourField(id, applies, after, opts) { return { kind: 'level', id: id, after: after, label: 'Colour', def: 0, applies: applies, options: opts }; }
+var ROOF_TYPES = [
+  { label: 'Flat roof, rubber', hint: '£150 per m²', rate: [150, 150] },
+  { label: 'Flat roof, 3-layer felt', hint: '£175 per m²', rate: [175, 175] },
+  { label: 'Flat roof, fibreglass 3-coat', hint: '£200 per m²', rate: [200, 200] },
+  { label: 'Pitched roof, concrete interlocking tiles', hint: '£150 per m²', rate: [150, 150] },
+  { label: 'Pitched roof, fibre cement slates', hint: '£170 per m²', rate: [170, 170] },
+  { label: 'Pitched roof, top quality natural slate', hint: '£300 per m²', rate: [300, 300] }
+];
+/* Skips are worked out automatically. yd = cubic yards of waste per m² of the job, basis = which sizes drive it, weeks = how long a skip is on the road. */
+var SKIP_PRICES = { 4: 260, 6: 300, 8: 350, 12: 420 };
+var SKIP_ROAD_FEE = 60;
+var SKIP_RULES = {
+  ext:   { yd: 1.2,  basis: ['area'], weeks: 8 },
+  loft:  { yd: 1.0,  basis: ['area'], weeks: 6 },
+  cons:  { yd: 0.8,  basis: ['area'], weeks: 3 },
+  gar:   { yd: 0.5,  basis: ['area'], weeks: 2 },
+  wall:  { yd: 2,    basis: ['width'], weeks: 1 },
+  chi:   { yd: 1.5,  basis: ['floors'], weeks: 1 },
+  drv:   { yd: 0.25, basis: ['area'], weeks: 1 },
+  gr:    { yd: 0.3,  basis: ['area'], weeks: 1 },
+  por:   { yd: 0.6,  basis: ['area'], weeks: 1 },
+  kit:   { yd: 0.5,  basis: ['area'], weeks: 2 },
+  bath:  { yd: 1.0,  basis: ['area'], weeks: 2 },
+  dec:   { yd: 0.2,  basis: ['skim', 'replaster'], weeks: 1 },
+  floor: { yd: 0.15, basis: ['area'], weeks: 1 },
+  roof:  { yd: 0.4,  basis: ['area'], weeks: 1 }
+};
+var CONFIG = {
+  company: { name: 'Caliber Builders', phone: '07990070987', email: 'build@caliberbuilders.co.uk' },
+  /* To get each quote emailed to you, paste your form service address here (for example a Formspree or Web3Forms link).
+     Leave it empty and the page shows the price but cannot send anything. formFields adds fixed values the service needs, such as an access key. */
+  /* Customers see only the final range. Turn these on only if you want them to see your rates and the line-by-line breakdown. */
+  showBreakdown: false,
+  showRates: false,
+  /* Shows an updated estimate on every question screen. */
+  showRunningTotal: true,
+  formEndpoint: '',
+  formFields: {},
+  /* Shown to the customer after they send the quote. */
+  replyTime: '1 working day',
+  validDays: 30,
+  /* Paste a booking link here (for example a free Calendly page) and a "Book a site visit" button appears. Leave empty to show a "Call us" button instead. */
+  bookingUrl: '',
+  /* Postcode check. Set basePostcode to your yard or home postcode and enabled to true. Customers further than maxMiles away are warned to call first,
+     and each mile beyond freeMiles adds perMile pounds to the quote (leave perMile at 0 for no charge). Needs the page to be hosted so it can look up postcodes. */
+  travel: { enabled: true, basePostcode: 'CT15 7LB', freeMiles: 0, maxMiles: 0, perMile: 0.5, roadFactor: 1.25 },
+  /* Price adjustment by postcode area, compared with your home area (Kent = 1). Areas not listed use 1. */
+  area: { CT: 1, ME: 1, TN: 1.02, DA: 1.05, BN: 1.03, SO: 1, PO: 1, SS: 1.03, CM: 1.05, CO: 0.98, RG: 1.05, OX: 1.07, HP: 1.08, SL: 1.1, GU: 1.08, RH: 1.08, BR: 1.1, KT: 1.12, CR: 1.12, SM: 1.12, TW: 1.15, SE: 1.15, SW: 1.15, EN: 1.12, IG: 1.1, RM: 1.1 },
+  /* Extra charge for commercial buildings (CDM duties). A share of the job price, with a minimum in pounds. */
+  cdm: { lo: 0.05, hi: 0.08, min: 500 },
+  note: 'This is a guide price, not a fixed quote. Prices are plus VAT and exclude planning and party wall fees and any hidden defects found on site. Windows, rooflights, roof covering, flooring, kitchens and tile supply are not included unless you chose them in your answers. A site visit confirms the final price.',
+  minimum: 250,
+  jobs: [
+    { id: 'ext', name: 'Extension', blurb: 'Rear, side or double-storey', fields: [
+      { kind: 'qty', id: 'area', label: 'New floor area', unit: 'm²', min: 10, max: 80, step: 1, def: 25 },
+      { kind: 'level', id: 'regs', after: 'area', label: 'Building regulations', def: 0, applies: ['type'], options: [
+        { label: 'Yes, to full building regulations', hint: 'Insulation, structure and certification to current standards', mult: 1 },
+        { label: 'No, bare minimum', hint: 'Skips the extra insulation and certification work', mult: 0.9 } ] },
+      { kind: 'pickRate', id: 'type', label: 'Type of extension', per: 'area', def: 0, options: [
+        { label: 'Single-storey rear or side', rate: [2400, 2600] },
+        { label: 'Wraparound single-storey', rate: [3000, 3200] },
+        { label: 'Double-storey', rate: [3000, 3500] } ] },
+      { kind: 'pickRate', id: 'roof', extra: true, label: 'Roof covering (priced per m² of roof)', per: 'area', def: 0, options: [{ label: 'Not included, priced separately', rate: [0, 0] }].concat(ROOF_TYPES) },
+      { kind: 'pickRate', id: 'scaf', extra: true, label: 'Scaffolding', per: 'area', def: 0, options: [
+        { label: 'Not needed', rate: [0, 0] },
+        { label: 'Single-storey extension', hint: 'About £1,200 to £3,000', add: [1200, 3000] },
+        { label: 'Double-storey extension', hint: 'About £100 per m² of extension, from £900 to £2,500', rate: [100, 100], clamp: [900, 2500] } ] },
+      { kind: 'pickRate', id: 'floor', extra: true, label: 'Flooring in the new space', per: 'area', def: 0, options: [{ label: 'Not included, priced separately', rate: [0, 0] }].concat(FLOOR_TYPES) },
+      { kind: 'qty', id: 'windows', extra: true, label: 'Windows (supplied and fitted)', unit: 'windows', min: 0, max: 12, step: 1, def: 0, rate: [700, 1500] },
+      colourField('wcol', ['windows', 'doors'], 'windows', WIN_COL),
+      { kind: 'qty', id: 'lights', extra: true, label: 'Rooflights (supplied and fitted)', unit: 'rooflights', min: 0, max: 8, step: 1, def: 0, rate: [1700, 2200] },
+      { kind: 'level', id: 'spec', label: 'Finish level', def: 0, options: [
+        { label: 'Standard', mult: 1 }, { label: 'Mid-range', mult: 1.15 }, { label: 'High-end', mult: 1.35 } ] },
+      { kind: 'extra', id: 'doors', label: 'Bi-fold or sliding doors', add: [4000, 8500] },
+      { kind: 'extra', id: 'steel', label: 'Steelwork and opening up the old wall', add: [3000, 6500] },
+      { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
+      { kind: 'qty', id: 'gutter', extra: true, label: 'Fascias, soffits and guttering (supplied and fitted)', unit: 'metres', min: 0, max: 60, step: 1, def: 0, rate: [100, 100] },
+      colourField('gcol', ['gutter'], 'gutter', TRIM_COL),
+      { kind: 'extra', id: 'kfit', label: 'Fit a kitchen in the new space (labour only)', add: [2100, 3900] },
+      { kind: 'extra', id: 'bath', label: 'A bathroom or en-suite in the new space', add: [3500, 6500] },
+    ].concat(bathFollow('b', 'bath', null, true)).concat([
+      { kind: 'extra', id: 'plans', label: 'Drawings, planning and building regs', add: [3000, 6500] } ]) },
+
+    { id: 'loft', name: 'Loft conversion', blurb: 'Bedroom, office or en-suite', fields: [
+      { kind: 'qty', id: 'area', label: 'Floor area', unit: 'm²', min: 12, max: 60, step: 1, def: 24 },
+      { kind: 'level', id: 'regs', after: 'area', label: 'Building regulations', def: 0, applies: ['type'], options: [
+        { label: 'Yes, to full building regulations', hint: 'Needed for a habitable room, a mortgage and resale', mult: 1 },
+        { label: 'No, bare minimum', hint: 'Skips the extra insulation, fire and sound upgrades', mult: 0.85 } ] },
+      { kind: 'pickRate', id: 'type', label: 'Type of conversion', per: 'area', def: 1, options: [
+        { label: 'Rooflight (Velux)', rate: [1050, 1800] },
+        { label: 'Dormer', rate: [1500, 3000] },
+        { label: 'Hip to gable', rate: [1900, 3200] },
+        { label: 'Mansard', rate: [2300, 3700] } ] },
+      { kind: 'pick', id: 'scaf', label: 'Scaffolding', def: 0, options: [
+        { label: 'Not needed', add: [0, 0] },
+        { label: 'Standard scaffold', hint: 'About £3,500', add: [3500, 3500] },
+        { label: 'Scaffold with a tin hat (temporary roof)', hint: 'About £7,000', add: [7000, 7000] } ] },
+      { kind: 'qty', id: 'windows', extra: true, label: 'Windows (supplied and fitted)', unit: 'windows', min: 0, max: 12, step: 1, def: 0, rate: [700, 1500] },
+      colourField('wcol', ['windows'], 'windows', WIN_COL),
+      { kind: 'qty', id: 'lights', extra: true, label: 'Rooflights (supplied and fitted)', unit: 'rooflights', min: 0, max: 8, step: 1, def: 0, rate: [1700, 2200] },
+      { kind: 'level', id: 'spec', label: 'Finish level', def: 0, options: [
+        { label: 'Standard', mult: 1 }, { label: 'Mid-range', mult: 1.15 }, { label: 'High-end', mult: 1.35 } ] },
+      { kind: 'extra', id: 'ensuite', label: 'En-suite shower room', add: [3500, 6000] },
+    ].concat(bathFollow('e', 'ensuite', null, true)).concat([
+      { kind: 'extra', id: 'stairs', label: 'New staircase', add: [3000, 5500] },
+      { kind: 'extra', id: 'plans', label: 'Drawings, planning and building regs', add: [2500, 5500] } ]) },
+
+    { id: 'cons', name: 'Conservatory conversion', blurb: 'Solid roof, insulation, full room', fields: [
+      { kind: 'qty', id: 'area', label: 'Conservatory floor area', unit: 'm²', min: 6, max: 40, step: 1, def: 14 },
+      { kind: 'level', id: 'regs', after: 'area', label: 'Building regulations', def: 0, applies: ['scope'], options: [
+        { label: 'Yes, to full building regulations', hint: 'Needed for a habitable room, a mortgage and resale', mult: 1 },
+        { label: 'No, bare minimum', hint: 'Skips the extra insulation and thermal upgrades', mult: 0.8 } ] },
+      { kind: 'pickRate', id: 'scope', label: 'How far do you want to go?', per: 'area', def: 1, options: [
+        { label: 'Solid insulated roof', hint: 'New insulated roof structure on your existing frame', rate: [450, 640] },
+        { label: 'Roof plus thermal upgrade', hint: 'New roof, insulated dwarf walls, better glazing and an insulated floor', rate: [900, 1150] },
+        { label: 'Full structural conversion', hint: 'New insulated walls, roof and floor, so it becomes a proper extension', rate: [1350, 1750] } ] },
+      { kind: 'pickRate', id: 'tiles', extra: true, label: 'Roof covering (priced per m² of roof)', per: 'area', def: 0, options: [
+        { label: 'Lightweight composite tiles', hint: 'The standard choice', rate: [140, 160] },
+        { label: 'Slate or clay effect tiles', hint: 'A premium finish', rate: [220, 320] }
+      ].concat(ROOF_TYPES.slice(0, 3)) },
+      { kind: 'qty', id: 'windows', extra: true, label: 'Windows (supplied and fitted)', unit: 'windows', min: 0, max: 12, step: 1, def: 0, rate: [700, 1500] },
+      colourField('wcol', ['windows', 'doors'], 'windows', WIN_COL),
+      { kind: 'qty', id: 'lights', extra: true, label: 'Rooflights (supplied and fitted)', unit: 'rooflights', min: 0, max: 8, step: 1, def: 0, rate: [1700, 2200] },
+      { kind: 'pickRate', id: 'floor', extra: true, label: 'Flooring', per: 'area', def: 0, options: [{ label: 'Not included, priced separately', rate: [0, 0] }].concat(FLOOR_TYPES) },
+      { kind: 'pick', id: 'scaf', label: 'Scaffolding', def: 0, options: [
+        { label: 'Not needed', add: [0, 0] },
+        { label: 'Scaffold for the roof work', hint: 'About £700 to £1,600', add: [720, 1600] } ] },
+      { kind: 'extra', id: 'doors', label: 'New bi-fold or sliding doors', add: [3600, 6800] },
+      { kind: 'extra', id: 'open', label: 'Opening up to the house with steelwork', add: [2700, 5200] },
+      { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [90, 130] },
+      { kind: 'extra', id: 'heat', label: 'Extending the central heating', add: [720, 1600] },
+      { kind: 'extra', id: 'elec', label: 'New lighting, sockets and electrics', add: [1100, 2000] },
+      { kind: 'extra', id: 'plans', label: 'Drawings and building regs', add: [900, 2000] } ] },
+
+    { id: 'gar', name: 'Garage conversion', blurb: 'Turn a garage into a proper room', fields: [
+      { kind: 'qty', id: 'area', label: 'Garage floor area', unit: 'm²', min: 8, max: 45, step: 1, def: 16 },
+      { kind: 'level', id: 'regs', after: 'area', label: 'Building regulations', def: 0, applies: ['floorbuild', 'insul'], options: [
+        { label: 'Yes, to full building regulations', hint: 'Needed for a habitable room, a mortgage and resale', mult: 1 },
+        { label: 'No, bare minimum', hint: 'Keeps the floor and insulation work to a minimum', mult: 0.35 } ] },
+      { kind: 'pick', id: 'gtype', label: 'Type of garage', def: 0, options: [
+        { label: 'Integral or attached to the house', hint: 'Shares a wall with the house', add: [0, 0] },
+        { label: 'Detached', hint: 'Stands on its own, so it needs services and extra work', add: [3000, 6000] } ] },
+      { kind: 'pick', id: 'front', core: true, label: 'Garage door end', def: 0, options: [
+        { label: 'New wall with a window', hint: 'Garage door removed, new insulated wall and lintel', add: [2800, 4500] },
+        { label: 'Glazed screen or bi-fold doors', hint: 'Garage door replaced with glazing', add: [6000, 9500] } ] },
+      { kind: 'pickRate', id: 'floorbuild', core: true, label: 'Floor: damp proof membrane, insulation and screed', per: 'area', def: 0, options: [{ label: 'Floor: damp proof membrane, insulation and screed', rate: [85, 140] }] },
+      { kind: 'pickRate', id: 'insul', core: true, label: 'Wall and ceiling insulation and dry-lining', per: 'area', def: 0, options: [{ label: 'Wall and ceiling insulation and dry-lining', rate: [95, 130] }] },
+      { kind: 'pickRate', id: 'plaster', core: true, label: 'Plastering walls and ceiling', per: 'area', def: 0, options: [{ label: 'Plastering walls and ceiling', rate: [135, 165] }] },
+      { kind: 'pick', id: 'elec', core: true, label: 'Electrics: new circuits, lighting and sockets', def: 0, options: [{ label: 'Electrics: new circuits, lighting and sockets', add: [1080, 1800] }] },
+      { kind: 'qty', id: 'windows', extra: true, label: 'Windows (supplied and fitted)', unit: 'windows', min: 0, max: 8, step: 1, def: 1, rate: [700, 1500] },
+      colourField('wcol', ['windows'], 'windows', WIN_COL),
+      { kind: 'qty', id: 'lights', extra: true, label: 'Rooflights (supplied and fitted)', unit: 'rooflights', min: 0, max: 6, step: 1, def: 0, rate: [1700, 2200] },
+      { kind: 'pickRate', id: 'floor', extra: true, label: 'Flooring', per: 'area', def: 0, options: [{ label: 'Not included, priced separately', rate: [0, 0] }].concat(FLOOR_TYPES) },
+      { kind: 'extra', id: 'paint', label: 'Painting and decorating', per: 'area', rate: [35, 60] },
+      { kind: 'extra', id: 'door', label: 'A doorway through to the house', add: [1080, 2400] },
+      { kind: 'extra', id: 'wc', label: 'A shower room or WC', add: [3360, 5000] },
+    ].concat(bathFollow('w', 'wc', null, true)).concat([
+      { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
+      { kind: 'extra', id: 'heat', label: 'Extending the central heating', add: [960, 2000] },
+      { kind: 'extra', id: 'plans', label: 'Drawings and building regs', add: [1200, 2500] } ]) },
+
+    { id: 'kit', name: 'Kitchen', blurb: 'Fit, refit or full rebuild', fields: [
+      { kind: 'qty', id: 'area', label: 'Kitchen floor area', unit: 'm²', min: 5, max: 40, step: 1, def: 12 },
+      { kind: 'pickRate', id: 'scope', label: 'How much work is involved?', per: 'area', def: 1, options: [
+        { label: 'Fit only', hint: 'Remove old kitchen, fit new units and worktops', rate: [175, 325] },
+        { label: 'Full refit', hint: 'Plus plumbing, electrics and making good', rate: [400, 650] },
+        { label: 'Full refit, re-plaster and new floor', hint: 'Back to bare walls and start again', rate: [550, 900] } ] },
+      { kind: 'pick', id: 'units', label: 'Units, worktops and appliances', def: 1, options: [
+        { label: 'I will supply my own', add: [0, 0] },
+        { label: 'Budget range', add: [3500, 6000] },
+        { label: 'Mid-range', add: [6000, 12000] },
+        { label: 'Premium', add: [12000, 25000] } ] },
+      { kind: 'extra', id: 'wall', label: 'Remove a wall (with steel)', add: [3000, 6500] },
+      { kind: 'extra', id: 'floor', label: 'New flooring supplied and fitted', per: 'area', rate: [60, 110] },
+      { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
+      { kind: 'extra', id: 'splash', label: 'Tiled splashback', add: [450, 1000] },
+      { kind: 'extra', id: 'rewire', label: 'Rewire the kitchen circuits', add: [1000, 2200] } ] },
+
+    { id: 'bath', name: 'Bathroom', blurb: 'Shower room, wet room, en-suite', min: 5000, max: 20000, fields: [
+      { kind: 'qty', id: 'area', label: 'Room floor area', unit: 'm²', min: 2, max: 20, step: 1, def: 5 },
+      { kind: 'pickRate', id: 'type', label: 'What are we building?', per: 'area', def: 2, options: [
+        { label: 'Cloakroom or WC', rate: [700, 1200] },
+        { label: 'Shower room', rate: [800, 1300] },
+        { label: 'Family bathroom', rate: [900, 1400] },
+        { label: 'En-suite', rate: [900, 1400] },
+        { label: 'Wet room', rate: [1300, 2000] } ] },
+      { kind: 'pick', id: 'sanitary', label: 'Sanitaryware (bath, shower, toilet, basin)', def: 1, options: [
+        { label: 'Customer supplies their own', add: [0, 0] },
+        { label: 'Standard range', hint: 'About £2,500 to £3,000', add: [2500, 3000] },
+        { label: 'Mid-range', hint: 'About £4,000', add: [3500, 4500] },
+        { label: 'High-end', hint: 'From £8,000, up to £15,000 or more', add: [8000, 15000] } ] },
+      { kind: 'pickRate', id: 'wall', extra: true, label: 'Wall finish', per: 'area', def: 0, options: BATH_WALL },
+      { kind: 'pickRate', id: 'tiles', extra: true, label: 'Tile supply', per: 'area', def: 0, options: BATH_TILES },
+      { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
+      { kind: 'extra', id: 'rail', label: 'Heated towel rail', add: [350, 800] },
+      { kind: 'extra', id: 'plaster', label: 'Re-plaster walls and ceiling', add: [800, 1700] },
+      { kind: 'extra', id: 'elec', label: 'New lighting and electrics', add: [600, 1400] } ] },
+
+    { id: 'dec', name: 'Decorating, plastering, tiling', blurb: 'Rooms, walls and floors', fields: [
+      { kind: 'qty', id: 'paint', label: 'Painting: floor area of rooms (walls and ceiling)', unit: 'm²', min: 0, max: 200, step: 2, def: 36, rate: [35, 60] },
+      { kind: 'qty', id: 'wood', label: 'Gloss woodwork: floor area of rooms', unit: 'm²', min: 0, max: 200, step: 2, def: 0, rate: [12, 25] },
+      { kind: 'qty', id: 'skim', label: 'Skim existing walls and ceilings', unit: 'm²', min: 0, max: 200, step: 5, def: 20, rate: [45, 55] },
+      { kind: 'qty', id: 'replaster', label: 'Re-plaster or board and skim', unit: 'm²', min: 0, max: 200, step: 5, def: 0, rate: [45, 55] },
+      { kind: 'qty', id: 'walltile', label: 'Wall tiling (labour)', unit: 'm²', min: 0, max: 100, step: 1, def: 6, rate: [50, 50] },
+      { kind: 'qty', id: 'floortile', label: 'Floor tiling (labour)', unit: 'm²', min: 0, max: 100, step: 1, def: 0, rate: [60, 60] },
+      { kind: 'level', id: 'tiles', label: 'Tile size', applies: ['walltile', 'floortile'], def: 1, options: [
+        { label: 'Large (600x600 or bigger)', mult: 0.85 }, { label: 'Standard (300x600)', mult: 1 }, { label: 'Mosaic', mult: 1, hint: '£100 per m²', override: { walltile: [100, 100], floortile: [100, 100] } } ] },
+      { kind: 'extra', id: 'paper', label: 'Strip old wallpaper first', per: 'paint', rate: [10, 20] },
+      { kind: 'extra', id: 'tower', label: 'Scaffold tower for stairs or high ceilings', add: [350, 900] } ] },
+
+    { id: 'floor', name: 'Flooring', blurb: 'Carpet, laminate, vinyl, wood, tiles', fields: [
+      { kind: 'qty', id: 'area', label: 'Floor area', unit: 'm²', min: 5, max: 150, step: 1, def: 30 },
+      { kind: 'pickRate', id: 'type', label: 'Type of flooring', per: 'area', def: 2, options: FLOOR_TYPES },
+      { kind: 'extra', id: 'lift', label: 'Lift and dispose of old flooring', per: 'area', rate: [6, 12] },
+      { kind: 'extra', id: 'level', label: 'Levelling and floor preparation', per: 'area', rate: [10, 25] },
+      { kind: 'qty', id: 'skirt', extra: true, label: 'Skirting boards (supplied and fitted)', unit: 'metres', min: 0, max: 100, step: 1, def: 0, rate: [14, 28] } ] },
+
+    { id: 'roof', name: 'Roofing', blurb: 'Flat and pitched roofs', fields: [
+      { kind: 'qty', id: 'area', label: 'Roof area', unit: 'm²', min: 5, max: 250, step: 1, def: 40 },
+      { kind: 'pickRate', id: 'regs', extra: true, after: 'area', label: 'Building regulations', per: 'area', def: 0, options: [
+        { label: 'Yes, with insulation to current building regulations', hint: 'Needed when replacing a large part of a roof', rate: [35, 80] },
+        { label: 'No, new covering only', hint: 'Just the roof covering', rate: [0, 0] } ] },
+      { kind: 'pickRate', id: 'type', label: 'Type of roof', per: 'area', def: 1, options: ROOF_TYPES },
+      { kind: 'pick', id: 'scaf', label: 'Scaffolding', def: 0, options: [
+        { label: 'Not needed', add: [0, 0] },
+        { label: 'Scaffold for the roof', hint: 'About £1,200 to £3,000', add: [1200, 3000] } ] },
+      { kind: 'extra', id: 'strip', label: 'Strip off and dispose of the old roof covering', per: 'area', rate: [25, 45] },
+      { kind: 'extra', id: 'batten', label: 'New battens and breathable membrane (pitched roofs)', per: 'area', rate: [20, 35] },
+      { kind: 'qty', id: 'gutter', extra: true, label: 'Fascias, soffits and guttering (supplied and fitted)', unit: 'metres', min: 0, max: 80, step: 1, def: 0, rate: [100, 100] },
+      colourField('gcol', ['gutter'], 'gutter', TRIM_COL),
+      { kind: 'qty', id: 'lead', extra: true, label: 'Lead flashing', unit: 'metres', min: 0, max: 40, step: 1, def: 0, rate: [70, 130] },
+      { kind: 'qty', id: 'lights', extra: true, label: 'Rooflights (supplied and fitted)', unit: 'rooflights', min: 0, max: 8, step: 1, def: 0, rate: [1700, 2200] } ] },
+    { id: 'wall', name: 'Wall removal and steelwork', blurb: 'Open up rooms with a steel beam', fields: [
+      { kind: 'qty', id: 'width', label: 'Width of the opening', unit: 'metres', min: 1, max: 8, step: 1, def: 3 },
+      { kind: 'pickRate', id: 'type', label: 'What kind of wall is it?', per: 'width', def: 1, options: [
+        { label: 'Non-structural wall', hint: 'A stud or partition wall that carries no load', rate: [300, 600] },
+        { label: 'Load-bearing wall, steel beam', hint: 'We fit a steel beam and make it safe', rate: [650, 1400] },
+        { label: 'Full-width opening, steel goalpost frame', hint: 'Posts and a beam to open a whole wall', rate: [1100, 2300] } ] },
+      { kind: 'pick', id: 'eng', core: true, label: 'Structural engineer and building control', def: 0, options: [{ label: 'Structural engineer calculations and building control', add: [550, 1300] }] },
+      { kind: 'pick', id: 'floorlvl', label: 'Which floor is the wall on?', def: 0, options: [
+        { label: 'Ground floor', add: [0, 0] },
+        { label: 'First floor or above', hint: 'Needs extra propping and handling', add: [300, 800] } ] },
+      { kind: 'pickRate', id: 'fire', core: true, label: 'Fire protection to the steel', per: 'width', def: 0, options: [{ label: 'Fireboard the steel beam and posts', rate: [50, 90] }] },
+      { kind: 'extra', id: 'plaster', label: 'Plastering the opening and making good both sides', per: 'width', rate: [108, 132] },
+      { kind: 'extra', id: 'floor', label: 'Making good the floor, skirting and ceiling', per: 'width', rate: [60, 130] },
+      { kind: 'extra', id: 'paint', label: 'Painting and decorating the repaired area', per: 'width', rate: [170, 290] },
+      { kind: 'extra', id: 'elec', label: 'Moving sockets, switches or radiators', add: [150, 600] } ] },
+
+    { id: 'chi', name: 'Chimney removal', blurb: 'Chimney breast or stack', fields: [
+      { kind: 'qty', id: 'floors', label: 'Floors the chimney breast runs through', unit: 'floors', min: 1, max: 3, step: 1, def: 1 },
+      { kind: 'pickRate', id: 'scope', label: 'What needs removing?', per: 'floors', def: 0, options: [
+        { label: 'Chimney breast only', hint: 'The stack above is kept and supported', rate: [1400, 2600] },
+        { label: 'Chimney breast and stack', hint: 'Taken out right through the roof', rate: [1900, 3500] } ] },
+      { kind: 'pick', id: 'eng', core: true, label: 'Structural engineer and building control', def: 0, options: [{ label: 'Structural engineer report and building control', add: [450, 1000] }] },
+      { kind: 'pick', id: 'scaf', label: 'Scaffolding', def: 0, options: [
+        { label: 'Not needed', add: [0, 0] },
+        { label: 'Scaffold for the roof work', hint: 'About £500 to £1,500', add: [500, 1500] } ] },
+      { kind: 'extra', id: 'plaster', label: 'Plastering where the breast was removed', per: 'floors', rate: [360, 440] },
+      { kind: 'extra', id: 'floor', label: 'Making good the floor and skirting', add: [250, 700] },
+      { kind: 'extra', id: 'paint', label: 'Painting and decorating the repaired walls', per: 'floors', rate: [280, 480] },
+      { kind: 'extra', id: 'roofrep', label: 'Roof repair after the stack comes out', add: [400, 1200] } ] },
+
+    { id: 'rew', name: 'Rewiring', blurb: 'Full or partial rewire, new fuse box', fields: [
+      { kind: 'pick', id: 'scope', label: 'What needs doing?', def: 3, options: [
+        { label: 'New fuse box (consumer unit) only', add: [500, 900] },
+        { label: 'Partial rewire, 1 to 2 rooms', add: [1200, 2600] },
+        { label: 'Partial rewire, 3 to 4 rooms', add: [2200, 4200] },
+        { label: 'Full rewire, 1 to 2 bedrooms', add: [3500, 5500] },
+        { label: 'Full rewire, 3 bedrooms', add: [4800, 8000] },
+        { label: 'Full rewire, 4 bedrooms', add: [7000, 11000] },
+        { label: 'Full rewire, 5 bedrooms or more', add: [9500, 13500] } ] },
+      { kind: 'extra', id: 'plaster', label: 'Plastering and making good after the cabling', add: [800, 2500] },
+      { kind: 'extra', id: 'paint', label: 'Redecorating after the plastering', add: [900, 2400] },
+      { kind: 'extra', id: 'ev', label: 'An electric car charging point', add: [900, 1500] },
+      { kind: 'extra', id: 'outside', label: 'Outside lighting and sockets', add: [400, 1000] },
+      { kind: 'extra', id: 'alarms', label: 'Mains smoke and heat alarms', add: [250, 600] } ] },
+
+    { id: 'win', name: 'Windows and doors', blurb: 'Replacement windows and doors', fields: [
+      { kind: 'qty', id: 'windows', label: 'Standard windows (supplied and fitted)', unit: 'windows', min: 0, max: 30, step: 1, def: 6, rate: [500, 1000] },
+      { kind: 'qty', id: 'bays', label: 'Bay windows', unit: 'bays', min: 0, max: 4, step: 1, def: 0, rate: [1100, 2200] },
+      { kind: 'level', id: 'frame', after: 'bays', label: 'Frame material', def: 0, applies: ['windows', 'bays'], options: [
+        { label: 'uPVC', hint: 'The most popular choice', mult: 1 },
+        { label: 'Aluminium', hint: 'Slim frames and a long life', mult: 1.7 },
+        { label: 'Timber', hint: 'A traditional look', mult: 2 } ] },
+      { kind: 'extra', id: 'fdoor', label: 'A new front door', add: [900, 2000] },
+      { kind: 'extra', id: 'pdoor', label: 'Patio or French doors', add: [1800, 4000] },
+      { kind: 'extra', id: 'bifold', label: 'Bi-fold doors', add: [4000, 8500] },
+      colourField('wcol', ['windows', 'bays', 'fdoor', 'pdoor', 'bifold'], 'bifold', WIN_COL),
+      { kind: 'extra', id: 'inside', label: 'Plastering and decorating the reveals inside', per: 'windows', rate: [60, 110] },
+      { kind: 'extra', id: 'scaf', label: 'Scaffold for upstairs windows', add: [350, 900] } ] },
+
+    { id: 'drv', name: 'Driveway or patio', blurb: 'Block paving, resin, tarmac, gravel', fields: [
+      { kind: 'qty', id: 'area', label: 'Area to be laid', unit: 'm²', min: 6, max: 200, step: 1, def: 40 },
+      { kind: 'pickRate', id: 'surface', label: 'Surface', per: 'area', def: 3, options: [
+        { label: 'Gravel', rate: [45, 80] },
+        { label: 'Tarmac', rate: [70, 100] },
+        { label: 'Concrete', rate: [85, 120] },
+        { label: 'Block paving', rate: [95, 140] },
+        { label: 'Resin-bound', rate: [100, 140] },
+        { label: 'Sandstone or porcelain paving', rate: [110, 190] } ] },
+      { kind: 'extra', id: 'old', label: 'Remove and dispose of the old surface', per: 'area', rate: [15, 35] },
+      { kind: 'extra', id: 'drain', label: 'Drainage, soakaway or permeable base', add: [600, 1800] },
+      { kind: 'extra', id: 'kerb', label: 'A dropped kerb', add: [1500, 3000] },
+      { kind: 'qty', id: 'edge', extra: true, label: 'Edging and kerbs', unit: 'metres', min: 0, max: 80, step: 1, def: 0, rate: [25, 55] } ] },
+
+    { id: 'gr', name: 'Garden room', blurb: 'Insulated office, studio or gym', fields: [
+      { kind: 'qty', id: 'area', label: 'Floor area', unit: 'm²', min: 6, max: 40, step: 1, def: 12 },
+      { kind: 'pickRate', id: 'spec', label: 'Specification', per: 'area', def: 1, options: [
+        { label: 'Basic', hint: 'Insulated timber frame, standard finish', rate: [1200, 1700] },
+        { label: 'Mid-range', hint: 'Better insulation, glazing and finish', rate: [1700, 2200] },
+        { label: 'High specification', hint: 'Premium finish, glazing and fittings', rate: [2200, 3000] } ] },
+      { kind: 'pick', id: 'base', label: 'Foundations', def: 0, options: [
+        { label: 'Ground screws', hint: 'Quick and low impact', add: [1000, 2500] },
+        { label: 'Concrete base', hint: 'A traditional slab', add: [1800, 3800] } ] },
+      { kind: 'pickRate', id: 'clad', extra: true, label: 'Cladding', per: 'area', def: 0, options: [
+        { label: 'Standard timber cladding', rate: [0, 0] },
+        { label: 'Cedar or composite cladding', hint: 'A premium finish', rate: [60, 140] } ] },
+      { kind: 'extra', id: 'doors', label: 'Large sliding or bi-fold doors', add: [3000, 7000] },
+      colourField('wcol', ['doors'], 'doors', WIN_COL),
+      { kind: 'extra', id: 'elec', label: 'Electricity supply from the house', add: [600, 1800] },
+      { kind: 'extra', id: 'heat', label: 'Heating or air conditioning', add: [500, 1500] },
+      { kind: 'extra', id: 'wc', label: 'A shower room or WC', add: [4000, 8000] },
+      { kind: 'extra', id: 'plans', label: 'Planning and building regs', add: [500, 1500] } ] },
+
+    { id: 'por', name: 'Porch', blurb: 'Front porch, uPVC or brick', min: 2500, fields: [
+      { kind: 'qty', id: 'area', label: 'Porch floor area', unit: 'm²', min: 2, max: 8, step: 1, def: 3 },
+      { kind: 'pickRate', id: 'type', label: 'Type of porch', per: 'area', def: 2, options: [
+        { label: 'uPVC lean-to', rate: [900, 1500] },
+        { label: 'Aluminium and glass', rate: [1200, 2000] },
+        { label: 'Brick with a flat roof', rate: [1500, 2700] },
+        { label: 'Brick with a tiled pitched roof', rate: [2000, 4000] },
+        { label: 'Oak frame', rate: [2800, 5000] } ] },
+      { kind: 'qty', id: 'windows', extra: true, label: 'Windows (supplied and fitted)', unit: 'windows', min: 0, max: 4, step: 1, def: 1, rate: [700, 1500] },
+      { kind: 'extra', id: 'fdoor', label: 'A new front door', add: [900, 2000] },
+      colourField('wcol', ['windows', 'fdoor'], 'fdoor', WIN_COL),
+      { kind: 'extra', id: 'elec', label: 'Lighting and a socket', add: [300, 700] },
+      { kind: 'extra', id: 'tile', label: 'Floor tiling (labour)', per: 'area', rate: [60, 60] },
+      { kind: 'extra', id: 'plaster', label: 'Plastering and decorating inside', per: 'area', rate: [170, 250] },
+      { kind: 'extra', id: 'plans', label: 'Planning and building regs', add: [500, 1500] } ] }
+  ]
+};
+/* ===== end of the block you edit ===== */
+
+/* Every job gets a skip question. The number and size of skips come from SKIP_RULES. */
+CONFIG.jobs.forEach(function (j) {
+  j.skip = SKIP_RULES[j.id];
+  if (j.skip) j.fields.push({ kind: 'pick', id: 'skipAccess', label: 'Skip for waste disposal', def: 1, options: [
+    { label: 'No skip needed', add: [0, 0] },
+    { label: 'Skip on the drive or off road', hint: 'We work out how many skips you need', add: [0, 0] },
+    { label: 'Skip on the road', hint: 'We work out how many skips you need', add: [0, 0] } ] });
+});
+
+
+/* Wording of each question. Anything not listed here gets a sensible default. */
+var ASK = {
+  'ext.area': { q: 'How much floor area will the extension add?' },
+  'ext.type': { q: 'What type of extension is it?' },
+  'ext.roof': { q: 'What roof covering would you like?' },
+  'ext.scaf': { q: 'Will you need scaffolding?' },
+  'ext.floor': { q: 'Do you want flooring in the new space?' },
+  'ext.gutter': { q: 'How many metres of fascias, soffits and guttering do you need?' },
+  'ext.windows': { q: 'How many windows will it need?' },
+  'ext.lights': { q: 'How many rooflights will it need?' },
+  'ext.spec': { q: 'What finish level are you after?' },
+  'ext.doors': { q: 'Do you want bi-fold or sliding doors?' },
+  'ext.steel': { q: 'Does the old wall need opening up with steelwork?' },
+  'ext.ufh': { q: 'Do you want underfloor heating?' },
+  'ext.kfit': { q: 'Do you want a kitchen fitted in the new space?' },
+  'ext.plans': { q: 'Do you need drawings, planning and building regs handled?' },
+  'loft.area': { q: 'How much floor area will the loft conversion create?' },
+  'loft.type': { q: 'What type of loft conversion do you want?' },
+  'loft.scaf': { q: 'Will you need scaffolding?' },
+  'loft.windows': { q: 'How many windows will it need?' },
+  'loft.lights': { q: 'How many rooflights will it need?' },
+  'loft.spec': { q: 'What finish level are you after?' },
+  'ext.bath': { q: 'Do you want a bathroom or en-suite in the new space?' },
+  'loft.ensuite': { q: 'Do you want an en-suite shower room?' },
+  'loft.plans': { q: 'Do you need drawings, planning and building regs handled?', when: function (st) { return st.regs === 0; } },
+  'loft.stairs': { q: 'Do you need a new staircase?' },
+  'ext.regs': { q: 'Do you need building regulations sign-off?' },
+  'roof.regs': { q: 'Does the roof need insulating to current building regulations?' },
+  'wall.width': { q: 'How wide is the opening you want?' },
+  'wall.type': { q: 'What kind of wall is it?' },
+  'wall.eng': { q: '', hide: true, when: function (st) { return st.type > 0; } },
+  'wall.floorlvl': { q: 'Which floor is the wall on?' },
+  'wall.fire': { q: '', hide: true, when: function (st) { return st.type > 0; } },
+  'wall.plaster': { q: 'Do you want the opening plastered and made good?' },
+  'wall.floor': { q: 'Do you want the floor, skirting and ceiling made good?' },
+  'wall.paint': { q: 'Do you want the repaired area painted?' },
+  'wall.elec': { q: 'Do sockets, switches or radiators need moving?' },
+  'chi.floors': { q: 'How many floors does the chimney breast run through?' },
+  'chi.scope': { q: 'What needs removing?' },
+  'chi.eng': { q: '', hide: true },
+  'chi.scaf': { q: 'Will you need scaffolding?' },
+  'chi.plaster': { q: 'Do you want the walls plastered where the breast was?' },
+  'chi.floor': { q: 'Do you want the floor and skirting made good?' },
+  'chi.paint': { q: 'Do you want the repaired walls painted?' },
+  'chi.roofrep': { q: 'Does the roof need repairing after the stack comes out?' },
+  'rew.scope': { q: 'What needs doing?' },
+  'rew.plaster': { q: 'Do you want plastering and making good after the cabling?' },
+  'rew.paint': { q: 'Do you want the rooms redecorated afterwards?' },
+  'rew.ev': { q: 'Do you want an electric car charging point?' },
+  'rew.outside': { q: 'Do you want outside lighting and sockets?' },
+  'rew.alarms': { q: 'Do you want mains smoke and heat alarms?' },
+  'win.windows': { q: 'How many standard windows do you need?' },
+  'win.bays': { q: 'How many bay windows do you need?' },
+  'win.frame': { q: 'What frame material would you like?' },
+  'win.fdoor': { q: 'Do you want a new front door?' },
+  'win.pdoor': { q: 'Do you want patio or French doors?' },
+  'win.bifold': { q: 'Do you want bi-fold doors?' },
+  'win.wcol': { q: 'What colour would you like?', when: function (st) { return st.windows > 0 || st.bays > 0 || st.fdoor || st.pdoor || st.bifold; } },
+  'win.inside': { q: 'Do you want the reveals plastered and decorated inside?' },
+  'win.scaf': { q: 'Do you need scaffolding for the upstairs windows?' },
+  'drv.area': { q: 'How big is the area to be laid?' },
+  'drv.surface': { q: 'What surface would you like?' },
+  'drv.old': { q: 'Does the old surface need removing?' },
+  'drv.drain': { q: 'Do you need drainage or a soakaway?' },
+  'drv.kerb': { q: 'Do you need a dropped kerb?' },
+  'drv.edge': { q: 'How many metres of edging or kerbs do you need?' },
+  'gr.area': { q: 'How big should the garden room be (floor area)?' },
+  'gr.spec': { q: 'What specification would you like?' },
+  'gr.base': { q: 'What kind of foundations?' },
+  'gr.clad': { q: 'What cladding would you like?' },
+  'gr.doors': { q: 'Do you want large sliding or bi-fold doors?' },
+  'gr.wcol': { q: 'What colour for the doors?', when: function (st) { return !!st.doors; } },
+  'gr.elec': { q: 'Does it need electricity from the house?' },
+  'gr.heat': { q: 'Do you want heating or air conditioning?' },
+  'gr.wc': { q: 'Do you want a shower room or WC?' },
+  'gr.plans': { q: 'Do you need planning and building regs handled?' },
+  'por.area': { q: 'How big should the porch be (floor area)?' },
+  'por.type': { q: 'What type of porch would you like?' },
+  'por.windows': { q: 'How many windows would you like?' },
+  'por.fdoor': { q: 'Do you want a new front door?' },
+  'por.wcol': { q: 'What colour would you like?', when: function (st) { return st.windows > 0 || !!st.fdoor; } },
+  'por.elec': { q: 'Do you want lighting and a socket in the porch?' },
+  'por.plaster': { q: 'Do you want the inside plastered and decorated?' },
+  'por.tile': { q: 'Do you want the floor tiled?' },
+  'por.plans': { q: 'Do you need planning and building regs handled?' },
+  'ext.wcol': { q: 'What colour windows and doors would you like?', when: function (st) { return st.windows > 0 || !!st.doors; } },
+  'ext.gcol': { q: 'What colour fascias, soffits and guttering?', when: function (st) { return st.gutter > 0; } },
+  'loft.wcol': { q: 'What colour windows would you like?', when: function (st) { return st.windows > 0; } },
+  'cons.wcol': { q: 'What colour windows and doors would you like?', when: function (st) { return st.windows > 0 || !!st.doors; } },
+  'gar.wcol': { q: 'What colour windows would you like?', when: function (st) { return st.windows > 0; } },
+  'roof.gcol': { q: 'What colour fascias, soffits and guttering?', when: function (st) { return st.gutter > 0; } },
+  'gar.regs': { q: 'Do you need building regulations sign-off?' },
+  'loft.regs': { q: 'Do you need building regulations sign-off?' },
+  'cons.regs': { q: 'Do you need building regulations sign-off?' },
+  'gar.area': { q: 'How big is the garage (floor area)? A single garage is usually 12 to 18 m² and a double 30 to 36 m².' },
+  'gar.gtype': { q: 'Is the garage attached to the house or detached?' },
+  'gar.front': { q: 'What would you like where the garage door is now?' },
+  'gar.floorbuild': { q: '', hide: true },
+  'gar.insul': { q: '', hide: true },
+  'gar.plaster': { q: '', hide: true },
+  'gar.elec': { q: '', hide: true },
+  'gar.windows': { q: 'How many windows would you like?' },
+  'gar.lights': { q: 'How many rooflights would you like?' },
+  'gar.floor': { q: 'Do you want new flooring?' },
+  'gar.paint': { q: 'Do you want us to paint and decorate it?' },
+  'gar.door': { q: 'Do you want a doorway through to the house?' },
+  'gar.wc': { q: 'Do you want a shower room or WC?' },
+  'gar.ufh': { q: 'Do you want underfloor heating?' },
+  'gar.heat': { q: 'Does the central heating need extending into the room?' },
+  'gar.plans': { q: 'Do you need drawings and building regs handled?', when: function (st) { return st.regs === 0; } },
+  'cons.area': { q: 'How big is the conservatory (floor area)?' },
+  'cons.scope': { q: 'How far do you want to go with the conversion?' },
+  'cons.tiles': { q: 'What roof covering would you like?' },
+  'cons.windows': { q: 'How many windows need replacing?' },
+  'cons.lights': { q: 'How many rooflights would you like?' },
+  'cons.floor': { q: 'Do you want new flooring?' },
+  'cons.scaf': { q: 'Will you need scaffolding?' },
+  'cons.doors': { q: 'Do you want new bi-fold or sliding doors?' },
+  'cons.open': { q: 'Do you want it opened up to the house?' },
+  'cons.ufh': { q: 'Do you want underfloor heating?' },
+  'cons.heat': { q: 'Does the central heating need extending into the room?' },
+  'cons.elec': { q: 'Do you need new lighting, sockets and electrics?' },
+  'cons.plans': { q: 'Do you need drawings and building regs handled?', when: function (st) { return st.regs === 0; } },
+  'kit.area': { q: 'How big is the kitchen (floor area)?' },
+  'kit.scope': { q: 'How much work is involved?' },
+  'kit.units': { q: 'Who is supplying the units, worktops and appliances?' },
+  'kit.wall': { q: 'Do you want a wall removed?' },
+  'kit.floor': { q: 'Do you want new flooring in the kitchen?' },
+  'kit.ufh': { q: 'Do you want underfloor heating?' },
+  'kit.splash': { q: 'Do you want a tiled splashback?' },
+  'kit.rewire': { q: 'Do the kitchen circuits need rewiring?' },
+  'bath.area': { q: 'How big is the room (floor area)?' },
+  'bath.type': { q: 'What are we building?' },
+  'bath.sanitary': { q: 'Which sanitaryware do you want?' },
+  'bath.wall': { q: 'Would you like tiled walls or waterproof aqua panels?' },
+  'bath.tiles': { q: 'Who supplies the tiles?', when: function (st) { return st.wall === 0; } },
+  'bath.ufh': { q: 'Do you want underfloor heating?' },
+  'bath.rail': { q: 'Do you want a heated towel rail?' },
+  'bath.plaster': { q: 'Do the walls and ceiling need re-plastering?' },
+  'bath.elec': { q: 'Do you want new lighting and electrics?' },
+  'dec.paint': { q: 'How much floor area of rooms needs painting?' },
+  'dec.wood': { q: 'How much floor area of rooms has woodwork to gloss?' },
+  'dec.skim': { q: 'How many m² of walls and ceilings need skimming?' },
+  'dec.replaster': { q: 'How many m² need re-plastering or board and skim?' },
+  'dec.walltile': { q: 'How many m² of wall tiling do you need?' },
+  'dec.floortile': { q: 'How many m² of floor tiling do you need?' },
+  'dec.tiles': { q: 'What size are the tiles?' },
+  'dec.paper': { q: 'Does old wallpaper need stripping first?' },
+  'dec.tower': { q: 'Do you need a scaffold tower for stairs or high ceilings?' },
+  'floor.area': { q: 'How much floor needs doing?' },
+  'floor.type': { q: 'What type of flooring do you want?' },
+  'floor.lift': { q: 'Do you need the old flooring lifted and taken away?' },
+  'floor.level': { q: 'Does the floor need levelling or preparing?' },
+  'floor.skirt': { q: 'How many metres of skirting boards do you need?' },
+  'roof.area': { q: 'How big is the roof (area)?' },
+  'roof.type': { q: 'What type of roof do you want?' },
+  'roof.scaf': { q: 'Will you need scaffolding?' },
+  'roof.strip': { q: 'Does the old roof covering need stripping off?' },
+  'roof.batten': { q: 'Do you need new battens and breathable membrane?', when: function (s) { return s.type >= 3; } },
+  'roof.gutter': { q: 'How many metres of fascias, soffits and guttering do you need?' },
+  'roof.lead': { q: 'How many metres of lead flashing do you need?' },
+  'roof.lights': { q: 'How many rooflights will it need?' }
+};
+
+(function () {
+  var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '';
+  var basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
+  function restart() { basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
+  function isFollowOn(j) { return basket.length > 0 && CONFIG.jobs[basket[0]].id !== j.id; }
+  function areaFactor() { var m = /^[A-Za-z]{1,2}/.exec((contact.post || '').trim()); var f = m && CONFIG.area ? CONFIG.area[m[0].toUpperCase()] : 1; return f || 1; }
+  var contact = { email: '', name: '', phone: '', post: '', notes: '', prop: '', use: '', desig: '', start: '', photos: [], miles: null, visit: false, vDate: '', vTime: 'Any time' };
+  var quoteRef = '';
+  var app = document.getElementById('app');
+  function unitFor(n, u) { return (n === 1 && /s$/.test(u) && u !== 'm²') ? u.slice(0, -1) : u; }
+  var gbp = function (n) { return '£' + Math.round(n).toLocaleString('en-GB'); };
+  function snap(n, up) { var s = n < 10000 ? 50 : 250; return (up ? Math.ceil(n / s) : Math.floor(n / s)) * s; }
+  function job() { return CONFIG.jobs[cur]; }
+  function find(j, id) { return j.fields.filter(function (f) { return f.id === id; })[0]; }
+  function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function btn(txt, cls, fn) { var b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; }
+
+  function initState(j) {
+    var s = {};
+    j.fields.forEach(function (f) {
+      if (f.kind === 'qty') s[f.id] = f.def;
+      else if (f.kind === 'extra') s[f.id] = false;
+      else s[f.id] = f.def || 0;
+    });
+    state[j.id] = s;
+  }
+  CONFIG.jobs.forEach(initState);
+
+  function calc() {
+    var j = job(), s = state[j.id], core = [], extra = [], levels = [], specLabel = '';
+    j.fields.forEach(function (f) {
+      var ak = ASK[j.id + '.' + f.id];
+      if (ak && ak.when && !ak.when(s)) return;
+      if (f.kind === 'qty' && f.rate && s[f.id] > 0)
+        (f.extra ? extra : core).push({ fid: f.id, q: s[f.id], label: f.label + ' (' + s[f.id] + ' ' + unitFor(s[f.id], f.unit) + ')', lo: s[f.id] * f.rate[0], hi: s[f.id] * f.rate[1] });
+      else if (f.kind === 'pick') {
+        var o = f.options[s[f.id]];
+        if (o.add[1] > 0) (f.core ? core : extra).push({ label: o.label, lo: o.add[0], hi: o.add[1] });
+      } else if (f.kind === 'pickRate') {
+        var o2 = f.options[s[f.id]], q = s[f.per], u = find(j, f.per);
+        var plo, phi;
+        if (o2.add) { plo = o2.add[0]; phi = o2.add[1]; }
+        else { plo = q * o2.rate[0]; phi = q * o2.rate[1]; if (o2.clamp) { plo = Math.min(Math.max(plo, o2.clamp[0]), o2.clamp[1]); phi = Math.min(Math.max(phi, o2.clamp[0]), o2.clamp[1]); } }
+        if (phi > 0) (f.extra ? extra : core).push({ fid: f.id, label: o2.label + (o2.add ? '' : ' (' + q + ' ' + unitFor(q, u.unit) + ')'), lo: plo, hi: phi });
+      } else if (f.kind === 'level') {
+        levels.push({ mult: f.options[s[f.id]].mult, applies: f.applies, override: f.options[s[f.id]].override }); if (!f.applies) specLabel = f.options[s[f.id]].label;
+      } else if (f.kind === 'extra' && s[f.id]) {
+        if (f.add) extra.push({ fid: f.id, label: f.label, lo: f.add[0], hi: f.add[1] });
+        else {
+          var q2 = s[f.per], u2 = find(j, f.per);
+          if (q2 > 0) extra.push({ label: f.label + ' (' + q2 + ' ' + u2.unit + ')', lo: q2 * f.rate[0], hi: q2 * f.rate[1] });
+        }
+      }
+    });
+    if (j.skip && s.skipAccess > 0) {
+      var q = 0; j.skip.basis.forEach(function (id) { q += s[id] || 0; });
+      var yards = q * j.skip.yd;
+      if (yards > 0) {
+        var size = 0, count = 1;
+        [4, 6, 8, 12].some(function (z) { if (yards <= z) { size = z; return true; } return false; });
+        if (!size) { size = 8; count = Math.ceil(yards / 8); }
+        var cost = count * SKIP_PRICES[size];
+        extra.push({ fixed: true, label: 'Skip hire: ' + count + ' x ' + size + ' yard skip' + (count > 1 ? 's' : ''), lo: cost, hi: cost });
+        if (s.skipAccess === 2) {
+          var wk = j.skip.weeks;
+          extra.push({ fixed: true, label: 'Skip on the road (' + wk + (wk === 1 ? ' week' : ' weeks') + ' at £' + SKIP_ROAD_FEE + ')', lo: wk * SKIP_ROAD_FEE, hi: wk * SKIP_ROAD_FEE });
+        }
+      }
+    }
+    var TR = CONFIG.travel;
+    if (calcOpts.first !== false && TR && TR.enabled && TR.perMile > 0 && contact.miles > TR.freeMiles) {
+      var tc = Math.round((contact.miles - TR.freeMiles) * TR.perMile / 5) * 5;
+      if (tc > 0) extra.push({ fixed: true, label: 'Travel (about ' + contact.miles + ' miles each way)', lo: tc, hi: tc });
+    }
+    core.forEach(function (l) { levels.forEach(function (lv) { if (lv.override && lv.override[l.fid]) { l.lo = l.q * lv.override[l.fid][0]; l.hi = l.q * lv.override[l.fid][1]; } else if (!lv.applies || lv.applies.indexOf(l.fid) > -1) { l.lo *= lv.mult; l.hi *= lv.mult; } }); });
+    extra.forEach(function (l) { levels.forEach(function (lv) { if (l.fid && lv.applies && lv.applies.indexOf(l.fid) > -1) { l.lo *= lv.mult; l.hi *= lv.mult; } }); });
+    var af = areaFactor();
+    if (af !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) { l.lo *= af; l.hi *= af; } });
+    if (contact.use === 'Commercial' && CONFIG.cdm) {
+      var sl = 0, sh = 0; core.concat(extra).forEach(function (l) { sl += l.lo; sh += l.hi; });
+      extra.push({ label: 'Commercial site requirements (CDM: construction phase plan, welfare and site safety)', lo: Math.max(calcOpts.first === false ? 0 : CONFIG.cdm.min, sl * CONFIG.cdm.lo), hi: Math.max(calcOpts.first === false ? 0 : CONFIG.cdm.min, sh * CONFIG.cdm.hi) });
+    }
+    var lines = core.concat(extra), lo = 0, hi = 0;
+    lines.forEach(function (l) { lo += l.lo; hi += l.hi; });
+    var mn = j.min || CONFIG.minimum, mx = j.max || Infinity, note = '';
+    if (lo < mn) { lo = mn; note = 'A minimum price of ' + gbp(mn) + ' applies to this job.'; }
+    if (hi < mn) hi = mn;
+    if (hi > mx) { hi = mx; note = 'Projects above ' + gbp(mx) + ' need a site visit for an accurate price.'; }
+    if (lo > hi) lo = hi;
+    if (contact.use === 'Commercial') note += (note ? ' ' : '') + 'Includes an allowance for commercial site requirements (CDM).';
+    return { lines: lines, lo: snap(lo, false), hi: snap(hi, true), spec: specLabel, note: note };
+  }
+
+
+  function jobIdxs() { var a = basket.slice(); if (view === 'q' && cur >= 0 && a.indexOf(cur) < 0) a.push(cur); return a; }
+  function jobNames() { if (enquiryOnly) return 'Other work (no price)'; return jobIdxs().map(function (i) { return CONFIG.jobs[i].name; }).join(' + '); }
+  function calcAll() {
+    var idx = jobIdxs(), saved = cur, lines = [], lo = 0, hi = 0, notes = [], parts = [], spec = '';
+    if (!idx.length) idx = [saved];
+    idx.forEach(function (i, n) {
+      cur = i; calcOpts.first = n === 0;
+      var j = CONFIG.jobs[i];
+      if (n > 0 && state[CONFIG.jobs[idx[0]].id].skipAccess != null) state[j.id].skipAccess = state[CONFIG.jobs[idx[0]].id].skipAccess;
+      var c = calc();
+      c.lines.forEach(function (l) { if (idx.length > 1) l.label = j.name + ': ' + l.label; lines.push(l); });
+      lo += c.lo; hi += c.hi; parts.push({ name: j.name, lo: c.lo, hi: c.hi, i: i });
+      if (c.note) notes.push((idx.length > 1 ? j.name + ': ' : '') + c.note);
+      if (idx.length === 1) spec = c.spec;
+    });
+    cur = saved; calcOpts.first = true;
+    return { lines: lines, lo: lo, hi: hi, spec: spec, note: notes.join(' '), parts: parts };
+  }
+
+  /* ---- questions ---- */
+  function ordered(j) {
+    var main = [], ext = [], skip = [];
+    j.fields.forEach(function (f) {
+      if (f.id === 'skipAccess') skip.push(f); else if (f.kind === 'extra') ext.push(f); else main.push(f);
+    });
+    var list = main.concat(ext, skip);
+    list.filter(function (f) { return f.after; }).forEach(function (f) {
+      list.splice(list.indexOf(f), 1);
+      for (var i = 0; i < list.length; i++) if (list[i].id === f.after) { list.splice(i + 1, 0, f); return; }
+      list.push(f);
+    });
+    return list;
+  }
+  function visible(j) {
+    return ordered(j).filter(function (f) {
+      if (f.id === 'skipAccess' && isFollowOn(j)) return false;
+      var a = ASK[j.id + '.' + f.id];
+      return !(a && (a.hide || (a.when && !a.when(state[j.id]))));
+    });
+  }
+  function askText(j, f) {
+    if (f.id === 'skipAccess') return 'Where could a skip go for the waste?';
+    var a = ASK[j.id + '.' + f.id];
+    if (a && a.q) return a.q;
+    if (f.kind === 'qty') return 'What is the ' + f.label.toLowerCase() + '?';
+    if (f.kind === 'extra') return 'Would you like ' + f.label.charAt(0).toLowerCase() + f.label.slice(1) + '?';
+    return f.label + '?';
+  }
+  function subText(o, f) {
+    if (o.hint) return (CONFIG.showRates || !/£/.test(o.hint)) ? o.hint : '';
+    if (o.mult && o.mult !== 1 && CONFIG.showRates) return (o.mult > 1 ? '+' : '-') + Math.abs(Math.round((o.mult - 1) * 100)) + '% on the ' + (f.applies ? 'tiling ' : '') + 'price';
+    return '';
+  }
+
+  bathAsk('ext', 'b', 'bath', true); bathAsk('loft', 'e', 'ensuite', true); bathAsk('gar', 'w', 'wc', true);
+  /* ---- saving suggestions ---- */
+  var SAVE = { 'ext.roof': 1, 'ext.floor': 1, 'ext.spec': 1, 'ext.doors': 1, 'ext.ufh': 1, 'ext.kfit': 1, 'ext.windows': 1, 'ext.lights': 1, 'ext.gutter': 1,
+    'loft.spec': 1, 'loft.ensuite': 1, 'loft.stairs': 1, 'loft.lights': 1, 'loft.windows': 1,
+    'kit.units': 1, 'kit.floor': 1, 'kit.ufh': 1, 'kit.splash': 1, 'kit.wall': 1,
+    'bath.sanitary': 1, 'bath.ufh': 1, 'bath.rail': 1, 'bath.plaster': 1,
+    'dec.tiles': 1, 'dec.paper': 1, 'floor.type': 1, 'floor.level': 1,
+    'roof.type': 1, 'roof.gutter': 1, 'roof.lights': 1,
+    'cons.scope': 1, 'cons.tiles': 1, 'cons.windows': 1, 'cons.lights': 1, 'cons.floor': 1, 'cons.doors': 1, 'cons.open': 1, 'cons.ufh': 1, 'cons.heat': 1,
+    'ext.bsan': 1, 'ext.bwall': 1, 'ext.btiles': 1, 'ext.bath': 1, 'loft.esan': 1, 'loft.ewall': 1, 'loft.etiles': 1, 'gar.wsan': 1, 'gar.wwall': 1, 'gar.wtiles': 1, 'bath.wall': 1, 'bath.tiles': 1,
+    'wall.type': 1, 'wall.plaster': 1, 'wall.paint': 1, 'wall.floor': 1, 'chi.scope': 1, 'chi.plaster': 1, 'rew.scope': 1, 'rew.plaster': 1, 'rew.ev': 1, 'rew.outside': 1, 'win.frame': 1, 'win.wcol': 1, 'win.bifold': 1, 'win.pdoor': 1,
+    'drv.surface': 1, 'drv.old': 1, 'drv.kerb': 1, 'drv.drain': 1, 'gr.spec': 1, 'gr.clad': 1, 'gr.doors': 1, 'gr.wc': 1, 'gr.heat': 1, 'por.type': 1, 'por.fdoor': 1, 'por.tile': 1,
+    'ext.wcol': 1, 'ext.gcol': 1, 'loft.wcol': 1, 'cons.wcol': 1, 'gar.wcol': 1, 'roof.gcol': 1, 'gr.wcol': 1, 'por.wcol': 1,
+    'gar.front': 1, 'gar.windows': 1, 'gar.lights': 1, 'gar.floor': 1, 'gar.paint': 1, 'gar.door': 1, 'gar.wc': 1, 'gar.ufh': 1, 'gar.heat': 1 };
+  var cands = [];
+  function mid() { var c = calcAll(); return (c.lo + c.hi) / 2; }
+  function candidates() {
+    var out = [], base = mid();
+    basket.forEach(function (ji) {
+      var j = CONFIG.jobs[ji], s = state[j.id];
+      visible(j).forEach(function (f) {
+        if (!SAVE[j.id + '.' + f.id]) return;
+        var orig = s[f.id], best = 0;
+        function trial(v) { s[f.id] = v; var d = base - mid(); if (d > best) best = d; }
+        if (f.kind === 'extra') { if (orig) trial(false); }
+        else if (f.kind === 'qty') { if (orig > 0) trial(0); }
+        else { f.options.forEach(function (o, i) { if (i !== orig) trial(i); }); }
+        s[f.id] = orig;
+        if (best > 0) out.push({ f: f, j: j, saving: best });
+      });
+    });
+    out.sort(function (a, b) { return b.saving - a.saving; });
+    return out.slice(0, 5);
+  }
+
+  /* ---- screens ---- */
+  function finish(node, keep) {
+    app.innerHTML = ''; app.appendChild(node);
+    var hd = app.querySelector('h2'); if (hd) { hd.tabIndex = -1; try { hd.focus({ preventScroll: true }); } catch (e) {} }
+    if (!keep) { try { app.scrollIntoView({ block: 'start' }); } catch (e) {} }
+  }
+  function wrap() { return h('div'); }
+
+  function renderIntro() {
+    var w = wrap();
+    w.appendChild(h('h2', '', 'Get a ballpark price for your building work'));
+    w.appendChild(h('p', 'mute', 'Enter your email, pick your job and answer a few quick questions, one at a time. You will see a typical price range straight away. It takes about two minutes.'));
+    w.appendChild(btn('Get a ballpark quote', 'btn primary big', function () { view = 'details'; render(); }));
+    finish(w);
+  }
+
+  function renderJobs() {
+    var w = wrap(), more = basket.length > 0;
+    w.appendChild(h('h2', '', more ? 'Which other job would you like to add?' : 'What job would you like a quote for?'));
+    var list = h('div', 'opts');
+    CONFIG.jobs.forEach(function (j, i) {
+      if (basket.indexOf(i) > -1) return;
+      var b = h('button', 'opt'); b.type = 'button';
+      b.appendChild(h('b', '', j.name)); b.appendChild(h('small', '', j.blurb));
+      b.onclick = function () { cur = i; initState(j); qi = 0; sendState = ''; returnTo = ''; enquiryOnly = false; view = 'q'; render(); };
+      list.appendChild(b);
+    });
+    var ot = h('button', 'opt'); ot.type = 'button'; ot.appendChild(h('b', '', 'Something else, not listed here')); ot.appendChild(h('small', '', 'Tell us about it and we will get back to you'));
+    ot.onclick = function () { view = 'other'; render(); };
+    list.appendChild(ot);
+    w.appendChild(list);
+    var nav = h('div', 'nav'); nav.appendChild(btn('Back', 'btn', function () { view = more ? 'more' : 'details'; render(); }));
+    w.appendChild(nav);
+    finish(w);
+  }
+
+  function renderOther() {
+    var w = wrap();
+    w.appendChild(h('h2', '', 'Tell us about your job'));
+    w.appendChild(h('p', 'mute', 'We cannot show an instant price for this one, but we will look at it and get back to you within ' + CONFIG.replyTime + '.'));
+    var ta = document.createElement('textarea'); ta.rows = 6; ta.style.cssText = 'width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px'; ta.value = contact.notes || ''; ta.setAttribute('aria-label', 'Describe your job');
+    w.appendChild(ta);
+    var err = h('p', 'err'); w.appendChild(err);
+    var nav = h('div', 'nav');
+    nav.appendChild(btn('Back', 'btn', function () { contact.notes = ta.value; view = 'job'; render(); }));
+    nav.appendChild(btn('Send my enquiry', 'btn primary', function () {
+      if (!ta.value.trim()) { err.textContent = 'Please tell us a little about the job.'; return; }
+      contact.notes = ta.value.trim(); enquiryOnly = true; basket = []; if (!quoteRef) quoteRef = makeRef();
+      last = { lines: [], lo: 0, hi: 0, spec: '', note: '', parts: [] };
+      view = 'thanks'; sendQuote('Customer sent an enquiry for work that is not listed. No price was shown.'); render();
+    }));
+    w.appendChild(nav); finish(w);
+  }
+
+  function renderMore() {
+    var w = wrap(); last = calcAll();
+    w.appendChild(h('h2', '', 'Is there any other work you would like to add to this quote?'));
+    w.appendChild(h('p', 'mute', 'Many of our customers combine jobs, for example a kitchen with a bathroom or an extension with new flooring. Add as many as you like and you will get one combined quote.'));
+    var rn = rangeNode(); rn.classList.add('stick'); w.appendChild(rn);
+    var box = h('div', 'card');
+    box.appendChild(h('h3', '', 'Your quote so far'));
+    last.parts.forEach(function (pt) {
+      var row = h('div', ''); row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)';
+      var l = h('div', ''); l.appendChild(h('b', '', pt.name)); l.appendChild(h('div', 'fine', gbp(pt.lo) + ' to ' + gbp(pt.hi)));
+      row.appendChild(l);
+      row.appendChild(btn('Remove', 'btn', function () { basket.splice(basket.indexOf(pt.i), 1); if (!basket.length) { restart(); } render(); }));
+      box.appendChild(row);
+    });
+    w.appendChild(box);
+    var nt = h('label', ''); nt.style.cssText = 'display:block;margin-top:14px'; nt.appendChild(h('span', 'fine', 'Anything else, or a job that is not listed? Tell us here (optional).'));
+    var ta = document.createElement('textarea'); ta.rows = 3; ta.style.cssText = 'width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:6px'; ta.value = contact.notes || '';
+    ta.oninput = function () { contact.notes = ta.value; }; nt.appendChild(ta); w.appendChild(nt);
+    var nav = h('div', 'nav');
+    nav.appendChild(btn('Add another job', 'btn', function () { view = 'job'; render(); }));
+    nav.appendChild(btn('Get my final quote', 'btn primary', function () { last = calcAll(); view = 'result'; render(); }));
+    w.appendChild(nav);
+    var nav2 = h('div', 'nav'); nav2.appendChild(btn('Change my last answers', 'btn', function () { cur = basket[basket.length - 1]; returnTo = 'more'; view = 'q'; qi = Math.max(0, visible(job()).length - 1); render(); }));
+    w.appendChild(nav2);
+    finish(w);
+  }
+
+  function next() { qi++; render(); }
+  function back() { if (qi > 0) { qi--; render(); } else { view = 'job'; render(); } }
+
+  function renderQuestion() {
+    var j = job(), s = state[j.id], qs = visible(j);
+    if (qi >= qs.length) { if (basket.indexOf(cur) < 0) basket.push(cur); if (!quoteRef) quoteRef = makeRef(); last = calcAll(); view = returnTo || 'more'; returnTo = ''; render(); return; }
+    var f = qs[qi], w = wrap();
+    var pr = h('div', 'prog'); pr.appendChild(h('span', '', j.name)); pr.appendChild(h('span', '', 'Question ' + (qi + 1) + ' of ' + qs.length));
+    var bar = h('div', 'bar'); var fill = h('i'); fill.style.width = Math.round((qi + 1) / (qs.length + 1) * 100) + '%'; bar.appendChild(fill);
+    w.appendChild(pr); w.appendChild(bar);
+    if (CONFIG.showRunningTotal && qi >= 1) {
+      var c = calcAll(), est = h('div', 'est'); est.appendChild(h('span', '', 'Estimate so far'));
+      est.appendChild(h('b', '', gbp(c.lo) + ' to ' + gbp(c.hi))); w.appendChild(est);
+    }
+    w.appendChild(h('h2', '', askText(j, f)));
+
+    if (f.kind === 'qty') {
+      var box = h('div', 'slide'), out = h('output'), inp = document.createElement('input');
+      inp.type = 'range'; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.value = s[f.id]; inp.setAttribute('aria-label', f.label);
+      var show = function () { out.textContent = inp.value + ' ' + unitFor(+inp.value, f.unit); };
+      show(); inp.oninput = function () { s[f.id] = +inp.value; show(); };
+      box.appendChild(out); box.appendChild(inp); w.appendChild(box);
+    } else if (f.kind === 'extra') {
+      var yn = h('div', 'yn');
+      [['Yes', true], ['No', false]].forEach(function (p) {
+        var b = h('button', 'opt' + (s[f.id] === p[1] ? ' on' : ''), p[0]); b.type = 'button';
+        b.onclick = function () { s[f.id] = p[1]; next(); };
+        yn.appendChild(b);
+      });
+      w.appendChild(yn);
+    } else {
+      var list = h('div', 'opts');
+      f.options.forEach(function (o, i) {
+        var b = h('button', 'opt' + (s[f.id] === i ? ' on' : '')); b.type = 'button';
+        b.appendChild(h('b', '', o.label));
+        var sub = subText(o, f); if (sub) b.appendChild(h('small', '', sub));
+        b.onclick = function () { s[f.id] = i; next(); };
+        list.appendChild(b);
+      });
+      w.appendChild(list);
+    }
+    var nav = h('div', 'nav'); nav.appendChild(btn('Back', 'btn', back));
+    if (f.kind === 'qty') nav.appendChild(btn('Next', 'btn primary', next));
+    w.appendChild(nav);
+    finish(w);
+  }
+
+  function selectField(id, label, opts, extra) {
+    var d = h('div', extra || ''), l = h('label', '', label); l.htmlFor = id;
+    var i = document.createElement('select'); i.id = id;
+    opts.forEach(function (o) { var op = document.createElement('option'); op.value = o; op.textContent = o; i.appendChild(op); });
+    d.appendChild(l); d.appendChild(i); return d;
+  }
+  function makeRef() {
+    var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var r = ''; for (var k = 0; k < 4; k++) r += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random() * 32));
+    return 'CB-' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + r;
+  }
+  function validUntil() { var d = new Date(); d.setDate(d.getDate() + (CONFIG.validDays || 30)); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function haversine(a, b) {
+    var R = 3958.8, rad = Math.PI / 180, dLa = (b.latitude - a.latitude) * rad, dLo = (b.longitude - a.longitude) * rad;
+    var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function field(id, label, type, extra) {
+    var d = h('div', extra || ''), l = h('label', '', label); l.htmlFor = id;
+    var i = type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
+    if (type === 'textarea') i.rows = 3; else i.type = type;
+    i.id = id; d.appendChild(l); d.appendChild(i); return d;
+  }
+  function renderDetails() {
+    var w = wrap();
+    w.appendChild(h('h2', '', 'First, where can we send your quote?'));
+    w.appendChild(h('p', 'mute', CONFIG.formEndpoint
+      ? 'Enter your email address so we can send your quote to ' + CONFIG.company.name + ' once you are happy with the price. Then pick your job and answer a few quick questions.'
+      : 'Enter your email address, then pick your job and answer a few quick questions.'));
+    var form = document.createElement('form'); form.noValidate = true; form.className = 'form';
+    form.appendChild(field('cEmail', 'Email address (required)', 'email', 'wide'));
+    form.appendChild(field('cName', 'Your name', 'text'));
+    form.appendChild(field('cPhone', 'Phone number', 'tel'));
+    form.appendChild(field('cPost', 'Postcode of the job', 'text', 'wide'));
+    form.appendChild(selectField('cUse', 'Is the building domestic or commercial?', ['Please choose', 'Domestic', 'Commercial'], 'wide'));
+    form.appendChild(selectField('cProp', 'Type of property', ['Please choose', 'House', 'Bungalow', 'Flat or maisonette', 'Other']));
+    form.appendChild(selectField('cDesig', 'Listed or conservation area?', ['No', 'Conservation area', 'Listed building', 'Not sure']));
+    form.appendChild(selectField('cStart', 'When would you like to start?', ['Please choose', 'As soon as possible', 'Within 3 months', 'In 3 to 6 months', 'Just getting a price for now'], 'wide'));
+    var ph = h('div', 'wide'), phl = h('label', '', 'Photos of the area (optional)'); phl.htmlFor = 'cPhotos';
+    var phi = document.createElement('input'); phi.type = 'file'; phi.id = 'cPhotos'; phi.accept = 'image/*'; phi.multiple = true;
+    ph.appendChild(phl); ph.appendChild(phi); ph.appendChild(h('p', 'hint', 'Up to 5 photos. They help us price your job more accurately.'));
+    form.appendChild(ph);
+    var ck = h('label', 'chk wide'); ck.htmlFor = 'cOk';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'cOk';
+    ck.appendChild(cb); ck.appendChild(h('span', '', 'I am happy for ' + CONFIG.company.name + ' to contact me about this quote.'));
+    form.appendChild(ck);
+    var err = h('p', 'err wide'); err.setAttribute('role', 'alert'); form.appendChild(err);
+    var sub = h('button', 'btn primary big wide', 'Start my quote'); sub.type = 'submit'; form.appendChild(sub);
+    w.appendChild(form);
+    var nav = h('div', 'nav'); nav.appendChild(btn('Back', 'btn', function () { view = 'intro'; render(); }));
+    w.appendChild(nav);
+    finish(w);
+    $('cEmail').autocomplete = 'email'; $('cName').autocomplete = 'name'; $('cPhone').autocomplete = 'tel'; $('cPost').autocomplete = 'postal-code';
+    ['cEmail', 'cName', 'cPhone', 'cPost'].forEach(function (id, i) { $(id).value = [contact.email, contact.name, contact.phone, contact.post][i]; });
+    if (contact.email) $('cOk').checked = true;
+    $('cUse').value = contact.use || 'Please choose'; $('cProp').value = contact.prop || 'Please choose'; $('cDesig').value = contact.desig || 'No'; $('cStart').value = contact.start || 'Please choose';
+    var warned = false;
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var v = $('cEmail').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { err.textContent = 'Enter a valid email address, for example name@example.com.'; return; }
+      if (!$('cOk').checked) { err.textContent = 'Tick the box so we can contact you about this quote.'; return; }
+      var files = Array.prototype.slice.call($('cPhotos').files || [], 0, 5);
+      if (files.some(function (f) { return f.size > 8 * 1024 * 1024; })) { err.textContent = 'Each photo needs to be under 8 MB. Please choose smaller photos.'; return; }
+      contact = { email: v, name: $('cName').value.trim(), phone: $('cPhone').value.trim(), post: $('cPost').value.trim(), notes: '',
+        use: $('cUse').value === 'Please choose' ? '' : $('cUse').value, prop: $('cProp').value === 'Please choose' ? '' : $('cProp').value, desig: $('cDesig').value,
+        start: $('cStart').value === 'Please choose' ? '' : $('cStart').value, photos: files.length ? files : contact.photos, miles: null, visit: contact.visit, vDate: contact.vDate, vTime: contact.vTime || 'Any time' };
+      function go() { restart(); render(); }
+      var T = CONFIG.travel;
+      if (!(T && T.enabled && T.basePostcode && contact.post && window.fetch)) { go(); return; }
+      sub.disabled = true; sub.textContent = 'Checking your postcode...';
+      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 6000);
+      fetch('https://api.postcodes.io/postcodes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postcodes: [T.basePostcode, contact.post] }), signal: ctl.signal })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          clearTimeout(tm);
+          var a = d.result && d.result[0] && d.result[0].result, b = d.result && d.result[1] && d.result[1].result;
+          if (a && b) {
+            contact.miles = Math.round(haversine(a, b) * (T.roadFactor || 1));
+            if (T.maxMiles && contact.miles > T.maxMiles && !warned) {
+              warned = true; sub.disabled = false; sub.textContent = 'Continue anyway';
+              err.textContent = 'Your postcode looks about ' + contact.miles + ' miles from us, which is outside our usual area. Please call ' + CONFIG.company.phone + ' to check we can help, or continue for a rough price.';
+              return;
+            }
+          }
+          go();
+        })
+        .catch(function () { clearTimeout(tm); go(); });
+    };
+  }
+  function $(id) { return document.getElementById(id); }
+
+  function rangeNode() {
+    var r = h('div', 'range'); r.appendChild(h('span', '', gbp(last.lo))); r.appendChild(h('i', '', 'to')); r.appendChild(h('span', '', gbp(last.hi))); r.appendChild(h('i', 'vat', '+ VAT')); return r;
+  }
+  function copyBtn(cls) {
+    var cp = btn('Copy my quote', 'btn ' + (cls || ''), function () {
+      function fail() {
+        cp.textContent = 'Could not copy. Select the text below';
+        if (document.getElementById('copyBox')) return;
+        var ta = document.createElement('textarea'); ta.id = 'copyBox'; ta.className = 'copybox'; ta.readOnly = true; ta.rows = 10; ta.value = enquiryText();
+        ta.onfocus = function () { ta.select(); };
+        cp.parentNode.parentNode.appendChild(ta); ta.focus();
+      }
+      try { navigator.clipboard.writeText(enquiryText()).then(function () { cp.textContent = 'Copied. Now paste it into an email'; }, fail); }
+      catch (e) { fail(); }
+    });
+    return cp;
+  }
+
+  function fmtDate(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } }
+  function visitBox() {
+    var vb = h('div', 'card');
+    var vl = h('label', ''); vl.style.cssText = 'display:flex;gap:10px;align-items:flex-start;cursor:pointer';
+    var vc = document.createElement('input'); vc.type = 'checkbox'; vc.checked = contact.visit; vc.style.marginTop = '4px';
+    vl.appendChild(vc); vl.appendChild(h('span', '', 'I would also like to request a free site visit'));
+    vb.appendChild(vl);
+    var vf = h('div', ''); vf.style.cssText = 'margin-top:10px;display:' + (contact.visit ? 'block' : 'none');
+    var vd = document.createElement('input'); vd.type = 'date'; vd.value = contact.vDate; vd.min = new Date().toISOString().slice(0, 10); vd.style.cssText = 'width:100%;margin-bottom:8px';
+    var vt = document.createElement('select'); vt.style.width = '100%';
+    ['Any time', 'Morning', 'Afternoon', 'Evening'].forEach(function (x) { var o = document.createElement('option'); o.textContent = x; vt.appendChild(o); });
+    vt.value = contact.vTime;
+    vf.appendChild(h('p', 'fine', 'Pick the day that suits you best. We will confirm the exact time with you.')); vf.appendChild(vd); vf.appendChild(vt); vb.appendChild(vf);
+    vc.onchange = function () { contact.visit = vc.checked; vf.style.display = vc.checked ? 'block' : 'none'; };
+    vd.onchange = function () { contact.vDate = vd.value; }; vt.onchange = function () { contact.vTime = vt.value; };
+    return vb;
+  }
+
+  function renderResult() {
+    var w = wrap(); last = calcAll();
+    w.appendChild(h('h2', '', 'Your ballpark price'));
+    w.appendChild(rangeNode());
+    w.appendChild(h('p', 'mute', jobNames() + (last.spec ? ', ' + last.spec.toLowerCase() + ' finish' : '') + ' estimate.' + (last.note ? ' ' + last.note : '')));
+    if (last.parts.length > 1) {
+      var pl = h('div', 'card');
+      last.parts.forEach(function (pt, n) { var row = h('div', ''); row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;padding:6px 0;' + (n ? 'border-top:1px solid var(--line)' : ''); row.appendChild(h('span', '', pt.name)); row.appendChild(h('b', '', gbp(pt.lo) + ' to ' + gbp(pt.hi))); pl.appendChild(row); });
+      w.appendChild(pl);
+    }
+    w.appendChild(h('p', 'fine', CONFIG.note));
+    w.appendChild(h('p', 'ref', 'Quote reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
+    w.appendChild(visitBox());
+    var ask = h('div', 'ask');
+    ask.appendChild(h('h3', '', 'Is this the figure you were expecting?'));
+    ask.appendChild(h('p', 'sub', 'Let us know, or see how to bring the price down.'));
+    var list = h('div', 'opts');
+    var good = h('button', 'opt'); good.type = 'button'; good.appendChild(h('b', '', 'Yes, this is what I was expecting'));
+    good.onclick = function () { view = 'thanks'; sendQuote('Customer said the price is what they were expecting.'); render(); };
+    var over = h('button', 'opt'); over.type = 'button'; over.appendChild(h('b', '', 'More than my budget. How can I save?'));
+    over.onclick = function () { cands = candidates(); view = 'save'; render(); };
+    list.appendChild(good); list.appendChild(over); ask.appendChild(list); w.appendChild(ask);
+    var nav = h('div', 'nav');
+    nav.appendChild(btn('Add or change jobs', 'btn', function () { view = 'more'; render(); }));
+    nav.appendChild(btn('Start again', 'btn', function () { restart(); render(); }));
+    w.appendChild(nav);
+    finish(w);
+  }
+
+  function renderHappy() {
+    var w = wrap();
+    w.appendChild(h('h2', '', 'Is this the figure you were expecting?'));
+    w.appendChild(rangeNode());
+    var list = h('div', 'opts');
+    var good = h('button', 'opt'); good.type = 'button'; good.appendChild(h('b', '', 'Yes, this is what I was expecting'));
+    good.onclick = function () { view = 'thanks'; sendQuote('Customer said the price is what they were expecting.'); render(); };
+    var over = h('button', 'opt'); over.type = 'button'; over.appendChild(h('b', '', 'More than my budget. How can I save?'));
+    over.onclick = function () { cands = candidates(); view = 'save'; render(); };
+    list.appendChild(good); list.appendChild(over); w.appendChild(list);
+    var nav = h('div', 'nav');
+    nav.appendChild(btn('Back', 'btn', function () { view = 'result'; render(); }));
+    w.appendChild(nav);
+    finish(w);
+  }
+
+  function renderThanks() {
+    var w = wrap(), t;
+    w.appendChild(h('h2', '', 'Thank you'));
+    if (sendState === 'sent') t = 'Your quote has been sent to ' + CONFIG.company.name + '. We will be in touch to talk it through and arrange a site visit to confirm the price.';
+    else if (sendState === 'sending') t = 'Sending your quote to ' + CONFIG.company.name + '...';
+    else if (sendState === 'failed') t = 'We could not send this automatically. Please copy your quote below and email it to ' + CONFIG.company.email + '.';
+    else t = 'To send your quote to us, copy it below and email it to ' + CONFIG.company.email + '.';
+    w.appendChild(h('p', 'mute', t));
+    if (!enquiryOnly) w.appendChild(rangeNode());
+    w.appendChild(h('p', 'ref', 'Quote reference ' + quoteRef + '. Valid until ' + validUntil() + '.'));
+    var nx = h('div', 'ask');
+    nx.appendChild(h('h3', '', 'What happens next'));
+    var ol = document.createElement('ol'); ol.className = 'steps';
+    ['We look over your answers' + (contact.photos.length ? ' and photos.' : '.'),
+     'We will get in touch within ' + CONFIG.replyTime + ' to talk it through.',
+     contact.visit ? 'We will confirm your site visit request for ' + (contact.vDate ? fmtDate(contact.vDate) : 'a day to suit') + ' (' + contact.vTime.toLowerCase() + ') or agree a better time with you.' : 'We arrange a site visit to confirm your final price.'].forEach(function (x) { ol.appendChild(h('li', '', x)); });
+    nx.appendChild(ol);
+    var book = (function () { var a = h('a', 'btn', 'Call us on ' + CONFIG.company.phone); a.href = 'tel:' + CONFIG.company.phone.replace(/\s/g, ''); return a; })();
+    var brow = h('div', 'nav'); brow.appendChild(book); nx.appendChild(brow);
+    w.appendChild(nx);
+    var man = h('div', 'mute');
+    man.appendChild(h('h3', '', 'Keep a copy of your quote'));
+    var row = h('div', 'nav');
+    row.appendChild(copyBtn(''));
+    row.appendChild(btn('Save as a file', 'btn', function () {
+      try {
+        var blob = new Blob([enquiryText()], { type: 'text/plain' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = quoteRef + '.txt'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      } catch (e) {}
+    }));
+    var em = h('a', 'btn', 'Email me a copy');
+    em.href = 'mailto:' + encodeURIComponent(contact.email) + '?subject=' + encodeURIComponent('My ' + CONFIG.company.name + ' quote ' + quoteRef) + '&body=' + encodeURIComponent(enquiryText());
+    row.appendChild(em);
+    man.appendChild(row);
+    w.appendChild(man);
+    var nav = h('div', 'nav'); nav.appendChild(btn('Start again', 'btn', function () { restart(); render(); }));
+    w.appendChild(nav);
+    finish(w);
+  }
+
+  function renderSaving() {
+    var w = wrap(), y = window.scrollY;
+    last = calcAll();
+    w.appendChild(h('h2', '', 'Let’s see how to bring it down'));
+    var rn = rangeNode(); rn.classList.add('stick'); w.appendChild(rn);
+    w.appendChild(h('p', 'mute', cands.length
+      ? 'These choices make the biggest difference to your price, biggest first. Change any of them and your price updates.'
+      : 'There is not much room to reduce this one without changing the job itself. We can talk through options at a site visit.'));
+    function refresh() { last = calcAll(); rn.children[0].textContent = gbp(last.lo); rn.children[2].textContent = gbp(last.hi); }
+    cands.forEach(function (c) {
+      var f = c.f, j = c.j, s = state[j.id], box = h('div', 'sv'); if (basket.length > 1) box.appendChild(h('p', 'fine', j.name)); box.appendChild(h('h3', '', askText(j, f)));
+      if (f.kind === 'qty') {
+        var sl = h('div', 'slide'), out = h('output'), inp = document.createElement('input');
+        inp.type = 'range'; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.value = s[f.id]; inp.setAttribute('aria-label', f.label);
+        var show = function () { out.textContent = inp.value + ' ' + unitFor(+inp.value, f.unit); };
+        show(); inp.oninput = function () { s[f.id] = +inp.value; show(); refresh(); };
+        sl.appendChild(out); sl.appendChild(inp); box.appendChild(sl);
+      } else if (f.kind === 'extra') {
+        var yn = h('div', 'yn');
+        [['Yes', true], ['No', false]].forEach(function (p) {
+          var b = h('button', 'opt' + (s[f.id] === p[1] ? ' on' : ''), p[0]); b.type = 'button';
+          b.onclick = function () { s[f.id] = p[1]; render(); window.scrollTo(0, y); };
+          yn.appendChild(b);
+        });
+        box.appendChild(yn);
+      } else {
+        var list = h('div', 'opts');
+        f.options.forEach(function (o, i) {
+          var b = h('button', 'opt' + (s[f.id] === i ? ' on' : '')); b.type = 'button';
+          b.appendChild(h('b', '', o.label));
+          var sub = subText(o, f); if (sub) b.appendChild(h('small', '', sub));
+          b.onclick = function () { s[f.id] = i; render(); window.scrollTo(0, y); };
+          list.appendChild(b);
+        });
+        box.appendChild(list);
+      }
+      w.appendChild(box);
+    });
+    w.appendChild(visitBox());
+    var nav = h('div', 'nav');
+    nav.appendChild(btn('Back', 'btn', function () { view = 'result'; render(); }));
+    nav.appendChild(btn('This works for me', 'btn primary', function () { view = 'thanks'; sendQuote('Customer asked how to save, adjusted their choices and is happy with the new price.'); render(); }));
+    w.appendChild(nav);
+    finish(w, true);
+    window.scrollTo(0, y);
+  }
+
+  /* ---- messages ---- */
+  function enquiryText() {
+    var t = ['To: ' + CONFIG.company.name + ' (' + CONFIG.company.email + ')', 'Enquiry: ' + jobNames(), enquiryOnly ? 'No price shown (work not listed)' : 'Estimate: ' + gbp(last.lo) + ' to ' + gbp(last.hi) + ' (excluding VAT)', ''];
+    last.lines.forEach(function (l) { t.push('- ' + l.label.replace(/\s*\([^)]*£[^)]*\)/, '')); });
+    t.push('', 'Email: ' + contact.email, 'Name: ' + (contact.name || '-'), 'Phone: ' + (contact.phone || '-'), 'Postcode: ' + (contact.post || '-'));
+    if (contact.use) t.push('Building use: ' + contact.use);
+    if (contact.prop) t.push('Property: ' + contact.prop);
+    if (contact.desig && contact.desig !== 'No') t.push('Listed or conservation area: ' + contact.desig);
+    if (contact.start) t.push('Wants to start: ' + contact.start);
+    if (contact.visit) t.push('SITE VISIT REQUESTED: ' + (contact.vDate || 'no date given') + ', ' + contact.vTime);
+    t.push('Quote reference: ' + quoteRef, 'Valid until: ' + validUntil());
+    if (contact.notes) t.push('Notes: ' + contact.notes);
+    return t.join('\n');
+  }
+  function ownerText(feedback) {
+    var t = ['Website quote request: ' + jobNames(), enquiryOnly ? 'No price shown to customer: work not listed' : 'Estimated range shown to customer: ' + gbp(last.lo) + ' to ' + gbp(last.hi) + ' (excluding VAT)'];
+    if (!enquiryOnly && last.parts && last.parts.length > 1) last.parts.forEach(function (pt) { t.push('  ' + pt.name + ': ' + gbp(pt.lo) + ' to ' + gbp(pt.hi)); });
+    if (feedback) t.push('Customer response: ' + feedback);
+    t.push('');
+    last.lines.forEach(function (l) { var a = snap(l.lo, false), b = snap(l.hi, true); t.push('- ' + l.label + ': ' + gbp(a) + (a === b ? '' : ' to ' + gbp(b))); });
+    t.push('', 'Email: ' + contact.email, 'Name: ' + (contact.name || '-'), 'Phone: ' + (contact.phone || '-'), 'Postcode: ' + (contact.post || '-'));
+    if (contact.miles != null) t.push('Distance from base: about ' + contact.miles + ' miles');
+    if (areaFactor() !== 1) t.push('Area adjustment applied: x' + areaFactor());
+    t.push('Building use: ' + (contact.use || '-'), 'Property: ' + (contact.prop || '-'), 'Listed or conservation area: ' + (contact.desig || '-'), 'Wants to start: ' + (contact.start || '-'));
+    if (contact.visit) t.push('SITE VISIT REQUESTED: ' + (contact.vDate || 'no date given') + ', ' + contact.vTime);
+    t.push('Photos attached: ' + contact.photos.length, 'Quote reference: ' + quoteRef, 'Valid until: ' + validUntil());
+    if (contact.notes) t.push('Notes: ' + contact.notes);
+    return t.join('\n');
+  }
+  function sendQuote(feedback) {
+    var ep = CONFIG.formEndpoint; if (!enquiryOnly) last = calcAll();
+    if (!ep) { sendState = ''; return; }
+    sendState = 'sending';
+    var body = { email: contact.email, _replyto: contact.email, _subject: enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + ' ' + gbp(last.lo) + ' to ' + gbp(last.hi),
+      name: contact.name, phone: contact.phone, postcode: contact.post, notes: contact.notes, message: ownerText(feedback) };
+    Object.keys(CONFIG.formFields || {}).forEach(function (k) { body[k] = CONFIG.formFields[k]; });
+    body.building_use = contact.use; body.property = contact.prop; body.conservation_or_listed = contact.desig; body.start = contact.start; body.quote_reference = quoteRef; body.site_visit_requested = contact.visit ? ((contact.vDate || 'no date given') + ', ' + contact.vTime) : 'No';
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, contact.photos.length ? 40000 : 10000), opts;
+    if (contact.photos.length) {
+      var fd = new FormData();
+      Object.keys(body).forEach(function (k) { fd.append(k, body[k]); });
+      contact.photos.forEach(function (f) { fd.append('attachment', f, f.name); });
+      opts = { method: 'POST', headers: { 'Accept': 'application/json' }, body: fd, signal: ctl.signal };
+    } else opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal };
+    fetch(ep, opts)
+      .then(function (r) { clearTimeout(t); sendState = r.ok ? 'sent' : 'failed'; if (view === 'result' || view === 'thanks') render(); })
+      .catch(function () { clearTimeout(t); sendState = 'failed'; if (view === 'result' || view === 'thanks') render(); });
+  }
+
+  function render() {
+    if (view === 'intro') renderIntro();
+    else if (view === 'job') renderJobs();
+    else if (view === 'more') renderMore();
+    else if (view === 'other') renderOther();
+    else if (view === 'q') renderQuestion();
+    else if (view === 'details') renderDetails();
+    else if (view === 'save') renderSaving();
+    else if (view === 'thanks') renderThanks();
+    else if (view === 'happy') renderHappy();
+    else renderResult();
+  }
+  
+  render();
+})();
+</script>
+</body>
+</html>
