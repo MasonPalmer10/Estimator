@@ -527,7 +527,7 @@ var ASK = {
   'ext.ufh': { q: 'Do you want underfloor heating?' },
   'ext.kfit': { q: 'Do you want a kitchen fitted in the new space?' },
   'ext.plans': { q: 'Do you need drawings, planning and building regs handled?' },
-  'loft.area': { q: 'How much floor area will the loft conversion create?' },
+  'loft.area': { q: 'How much usable floor area do you want? (where you can stand, with headroom of about 1.5 m or more)' },
   'loft.type': { q: 'What type of loft conversion do you want?' },
   'loft.scaf': { q: 'Will you need scaffolding?' },
   'loft.windows': { q: 'How many windows will it need?' },
@@ -677,7 +677,7 @@ var ASK = {
 
 (function () {
   var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '';
-  var basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
+  var saveFrom = '', basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
   function restart() { basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
   function isFollowOn(j) { return basket.length > 0 && CONFIG.jobs[basket[0]].id !== j.id; }
   function areaFactor() { var m = /^[A-Za-z]{1,2}/.exec((contact.post || '').trim()); var f = m && CONFIG.area ? CONFIG.area[m[0].toUpperCase()] : 1; return f || 1; }
@@ -934,6 +934,9 @@ var ASK = {
     nav.appendChild(btn('Add another job', 'btn', function () { view = 'job'; render(); }));
     nav.appendChild(btn('Get my final quote', 'btn primary', function () { last = calcAll(); view = 'result'; render(); }));
     w.appendChild(nav);
+    var cheap = btn('Need it cheaper? See how to save', 'btn primary', function () { cands = candidates(); saveFrom = 'more'; view = 'save'; render(); });
+    cheap.style.cssText = 'width:100%;margin-top:12px';
+    w.appendChild(cheap);
     var nav2 = h('div', 'nav'); nav2.appendChild(btn('Change my last answers', 'btn', function () { cur = basket[basket.length - 1]; returnTo = 'more'; view = 'q'; qi = Math.max(0, visible(job()).length - 1); render(); }));
     w.appendChild(nav2);
     finish(w);
@@ -973,6 +976,7 @@ var ASK = {
     var node = h('div', 'fine'), a = h('div', ''), b = h('div', '');
     a.style.fontWeight = '700'; node.style.marginTop = '8px';
     node.appendChild(a);
+    if (j.id + '.' + f.id === 'loft.area') { var nt = h('div', ''); nt.textContent = 'Only count the floor where you can stand upright. Do not include the low sloping edges of the roof.'; node.appendChild(nt); }
     if (f.unit === 'm²') { b.textContent = 'To work it out, multiply the length by the width in metres. For example, a room 4 m by 5 m is 20 m².'; node.appendChild(b); }
     function upd(x) { for (var i = 0; i < list.length; i++) if (x <= list[i][0]) { a.textContent = 'That is roughly ' + list[i][1].replace(/^about /, '') + '.'; return; } }
     upd(v);
@@ -1175,7 +1179,7 @@ var ASK = {
     var good = h('button', 'opt'); good.type = 'button'; good.appendChild(h('b', '', 'Yes, this is what I was expecting'));
     good.onclick = function () { view = 'thanks'; sendQuote('Customer said the price is what they were expecting.'); render(); };
     var over = h('button', 'opt'); over.type = 'button'; over.appendChild(h('b', '', 'More than my budget. How can I save?'));
-    over.onclick = function () { cands = candidates(); view = 'save'; render(); };
+    over.onclick = function () { cands = candidates(); saveFrom = ''; view = 'save'; render(); };
     list.appendChild(good); list.appendChild(over); ask.appendChild(list); w.appendChild(ask);
     var nav = h('div', 'nav');
     nav.appendChild(btn('Add or change jobs', 'btn', function () { view = 'more'; render(); }));
@@ -1192,7 +1196,7 @@ var ASK = {
     var good = h('button', 'opt'); good.type = 'button'; good.appendChild(h('b', '', 'Yes, this is what I was expecting'));
     good.onclick = function () { view = 'thanks'; sendQuote('Customer said the price is what they were expecting.'); render(); };
     var over = h('button', 'opt'); over.type = 'button'; over.appendChild(h('b', '', 'More than my budget. How can I save?'));
-    over.onclick = function () { cands = candidates(); view = 'save'; render(); };
+    over.onclick = function () { cands = candidates(); saveFrom = ''; view = 'save'; render(); };
     list.appendChild(good); list.appendChild(over); w.appendChild(list);
     var nav = h('div', 'nav');
     nav.appendChild(btn('Back', 'btn', function () { view = 'result'; render(); }));
@@ -1281,7 +1285,7 @@ var ASK = {
     });
     w.appendChild(visitBox());
     var nav = h('div', 'nav');
-    nav.appendChild(btn('Back', 'btn', function () { view = 'result'; render(); }));
+    nav.appendChild(btn('Back', 'btn', function () { view = saveFrom || 'result'; saveFrom = ''; render(); }));
     nav.appendChild(btn('This works for me', 'btn primary', function () { view = 'thanks'; sendQuote('Customer asked how to save, adjusted their choices and is happy with the new price.'); render(); }));
     w.appendChild(nav);
     finish(w, true);
