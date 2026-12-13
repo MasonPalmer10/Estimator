@@ -223,6 +223,7 @@ var CONFIG = {
   area: { CT: 1, ME: 1, TN: 1.02, DA: 1.05, BN: 1.03, SO: 1, PO: 1, SS: 1.03, CM: 1.05, CO: 0.98, RG: 1.05, OX: 1.07, HP: 1.08, SL: 1.1, GU: 1.08, RH: 1.08, BR: 1.1, KT: 1.12, CR: 1.12, SM: 1.12, TW: 1.15, SE: 1.15, SW: 1.15, EN: 1.12, IG: 1.1, RM: 1.1 },
   /* Extra charge for commercial buildings (CDM duties). A share of the job price, with a minimum in pounds. */
   cdm: { lo: 0.05, hi: 0.08, min: 500 },
+  idleMinutes: 10, /* if a customer reaches their price and does nothing for this long, or closes the page, the quote is emailed to you anyway */
   guide: { title: 'Please read: this is a guide, not a quote', paras: [
     'No job can be priced exactly from an online form, and most jobs need a site inspection before a fully accurate price can be given.',
     'The figure above is a rough guide based on typical scenarios, not every scenario. Your final price could be lower or higher than this range, so please do not be put off by the numbers.',
@@ -779,7 +780,7 @@ var ASK = {
   var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '';
   var saveFrom = '', basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
   var pending = [], linkedCur = false;
-  function restart() { before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
+  function restart() { clearTimeout(idleTimer); sentCount = 0; priceSeen = false; before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
   function hasAccess(j) { return CONFIG.access.jobs.indexOf(j.id) > -1; }
   function accessAsked(j) { return basket.some(function (i) { return CONFIG.jobs[i].id !== j.id && hasAccess(CONFIG.jobs[i]); }); }
   function isFollowOn(j) { return basket.length > 0 && CONFIG.jobs[basket[0]].id !== j.id; }
@@ -1544,11 +1545,12 @@ var ASK = {
     if (contact.notes) t.push('Notes: ' + contact.notes);
     return t.join('\n');
   }
-  function sendQuote(feedback) {
+  function sendQuote(feedback, silent, keep) {
     var ep = CONFIG.formEndpoint; if (!enquiryOnly) last = calcAll();
-    if (!ep) { sendState = ''; return; }
-    sendState = 'sending';
-    var body = { email: contact.email, _replyto: contact.email, _subject: enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + (before && (before.lo !== last.lo || before.hi !== last.hi) ? ' (price amended) ' : ' ') + gbp(last.lo) + ' to ' + gbp(last.hi),
+    if (!ep) { if (!silent) sendState = ''; return; }
+    var abandoned = feedback === ABANDON, follow = sentCount > 0 && !abandoned;
+    sentCount++; if (!silent) sendState = 'sending';
+    var body = { email: contact.email, _replyto: contact.email, _subject: (follow ? 'UPDATE, customer has now confirmed: ' : '') + (enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + (abandoned ? ' (not confirmed)' : '') + (before && (before.lo !== last.lo || before.hi !== last.hi) ? ' (price amended) ' : ' ') + gbp(last.lo) + ' to ' + gbp(last.hi)),
       name: contact.name, phone: contact.phone, postcode: contact.post, notes: contact.notes, message: ownerText(feedback) };
     body.subject = body._subject;
     Object.keys(CONFIG.formFields || {}).forEach(function (k) { body[k] = CONFIG.formFields[k]; });
@@ -1560,12 +1562,27 @@ var ASK = {
       contact.photos.forEach(function (f) { fd.append('attachment', f, f.name); });
       opts = { method: 'POST', headers: { 'Accept': 'application/json' }, body: fd, signal: ctl.signal };
     } else opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal };
+    if (keep) opts.keepalive = true;
     fetch(ep, opts)
-      .then(function (r) { clearTimeout(t); sendState = r.ok ? 'sent' : 'failed'; if (view === 'result' || view === 'thanks') render(); })
-      .catch(function () { clearTimeout(t); sendState = 'failed'; if (view === 'result' || view === 'thanks') render(); });
+      .then(function (r) { clearTimeout(t); if (silent) { if (!r.ok) sentCount = Math.max(0, sentCount - 1); return; } sendState = r.ok ? 'sent' : 'failed'; if (view === 'result' || view === 'thanks') render(); })
+      .catch(function () { clearTimeout(t); if (silent) { sentCount = Math.max(0, sentCount - 1); return; } sendState = 'failed'; if (view === 'result' || view === 'thanks') render(); });
   }
 
+  var sentCount = 0, idleTimer = null, priceSeen = false;
+  var ABANDON = 'Customer reached their price but did not press a button to confirm it (they stopped, or left the page). This is the last price they saw.';
+  function pendingSend() { return priceSeen && sentCount === 0 && !enquiryOnly && basket.length > 0 && view !== 'thanks'; }
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (view === 'result' || view === 'save') priceSeen = true;
+    if (!pendingSend()) return;
+    idleTimer = setTimeout(function () { if (pendingSend()) sendQuote(ABANDON, true, false); }, (CONFIG.idleMinutes || 10) * 60000);
+  }
+  ['click', 'input', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { if (idleTimer) armIdle(); }, true); });
+  window.addEventListener('pagehide', function () { if (pendingSend()) sendQuote(ABANDON, true, true); });
   function render() {
+    renderView(); armIdle();
+  }
+  function renderView() {
     if (view === 'intro') renderIntro();
     else if (view === 'job') renderJobs();
     else if (view === 'more') renderMore();
