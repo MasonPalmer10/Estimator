@@ -777,7 +777,7 @@ var ASK = {
 };
 
 (function () {
-  var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '';
+  var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '', sendErr = '';
   var saveFrom = '', basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
   var pending = [], linkedCur = false;
   function restart() { clearTimeout(idleTimer); startSent = false; sentCount = 0; priceSeen = false; before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
@@ -1405,7 +1405,7 @@ var ASK = {
     w.appendChild(h('h2', '', 'Thank you'));
     if (sendState === 'sent') t = 'Your estimate has been sent to ' + CONFIG.company.name + '. We will be in touch to talk it through and arrange a site visit to confirm the price.';
     else if (sendState === 'sending') t = 'Sending your estimate to ' + CONFIG.company.name + '...';
-    else if (sendState === 'failed') t = 'We could not send this automatically. Please copy your estimate below and email it to ' + CONFIG.company.email + '.';
+    else if (sendState === 'failed') t = 'We could not send this automatically. Please copy your estimate below and email it to ' + CONFIG.company.email + '.' + (sendErr ? ' (Error: ' + sendErr + ')' : '');
     else t = 'To send your estimate to us, copy it below and email it to ' + CONFIG.company.email + '.';
     w.appendChild(h('p', 'mute', t));
     if (!enquiryOnly) w.appendChild(rangeNode());
@@ -1563,9 +1563,21 @@ var ASK = {
       opts = { method: 'POST', headers: { 'Accept': 'application/json' }, body: fd, signal: ctl.signal };
     } else opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal };
     if (keep) opts.keepalive = true;
-    fetch(ep, opts)
-      .then(function (r) { clearTimeout(t); if (silent) { if (!r.ok) { if (started) startSent = false; else sentCount = Math.max(0, sentCount - 1); } return; } sendState = r.ok ? 'sent' : 'failed'; if (view === 'result' || view === 'thanks') render(); })
-      .catch(function () { clearTimeout(t); if (silent) { if (started) startSent = false; else sentCount = Math.max(0, sentCount - 1); return; } sendState = 'failed'; if (view === 'result' || view === 'thanks') render(); });
+    var attempt = function (n) {
+      fetch(ep, opts)
+        .then(function (r) {
+          clearTimeout(t);
+          if (r.ok) { if (!silent) { sendState = 'sent'; sendErr = ''; if (view === 'result' || view === 'thanks') render(); } return; }
+          return r.text().then(function (tx) { throw new Error(r.status + ' ' + String(tx).replace(/\s+/g, ' ').slice(0, 100)); });
+        })
+        .catch(function (e) {
+          clearTimeout(t);
+          if (n < 1 && !keep) { setTimeout(function () { opts.signal = undefined; attempt(n + 1); }, 4000); return; }
+          if (silent) { if (started) startSent = false; else sentCount = Math.max(0, sentCount - 1); return; }
+          sendState = 'failed'; sendErr = (e && e.message ? e.message : 'network').slice(0, 120); if (view === 'result' || view === 'thanks') render();
+        });
+    };
+    attempt(0);
   }
 
   var sentCount = 0, idleTimer = null, priceSeen = false, startSent = false;
