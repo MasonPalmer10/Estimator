@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Building price estimator</title>
-<meta name="claude:search" content="A price estimator for a residential builder. A customer clicks to get a ballpark quote, picks a job (extension, loft conversion, kitchen, bathroom, decorating, plastering, tiling, flooring or roofing) and answers questions one at a time. They enter their email address to see a price range. They can copy an enquiry to send to the builder. Also called a quote calculator or cost estimator.">
+<meta name="claude:search" content="A price estimator for a residential builder. A customer clicks to get an estimate, picks a job (extension, loft conversion, kitchen, bathroom, decorating, plastering, tiling, flooring or roofing) and answers questions one at a time. They enter their email address to see a price range. They can copy an enquiry to send to the builder. Also called a quote calculator or cost estimator.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Marcellus&display=swap" rel="stylesheet">
 <style>
 /* Layout: form column on the left, sticky estimate card on the right; one column with a bottom bar on phones. */
@@ -79,6 +79,9 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .range i.vat{font-weight:700;color:var(--accent)}
 .range i{font:500 1.05rem var(--body);color:var(--mute)}
 .fine{font-size:.85rem;color:var(--mute)}
+.points{list-style:none;margin:16px 0 20px;padding:0}
+.points li{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:.98rem}
+.points .tick{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.8rem;flex:none}
 .notice{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;background:#fafafa}
 .notice h3{margin:0 0 6px;font-size:1rem}
 .notice p{margin:0 0 8px;font-size:.92rem;line-height:1.45}
@@ -199,6 +202,7 @@ var CONFIG = {
   showRates: false,
   /* Shows an updated estimate on every question screen. */
   showRunningTotal: true,
+  privacyUrl: 'https://www.caliberbuilders.co.uk/privacy-policy/',
   formEndpoint: 'https://api.web3forms.com/submit',
   formFields: { access_key: '7b7e961d-2395-496f-b559-625175e81c07', from_name: 'Caliber price estimator' },
   /* Shown to the customer after they send the quote. */
@@ -993,10 +997,13 @@ var ASK = {
   }
   function renderIntro() {
     var w = wrap();
-    w.appendChild(h('h2', '', 'Get a ballpark price for your building work'));
-    w.appendChild(h('p', 'mute', 'Enter your email, pick your job and answer a few quick questions, one at a time. You will see a typical price range straight away. It takes about two minutes.'));
-    w.appendChild(h('p', 'fine', 'This is a rough guide price, not a fixed quote. We confirm the exact price with a site visit.'));
-    w.appendChild(btn('Get a ballpark quote', 'btn primary big', function () { view = 'details'; render(); }));
+    w.appendChild(h('h2', '', 'Get an estimate for your building work'));
+    w.appendChild(h('p', 'mute', 'Pick your job and answer a few quick questions, one at a time. You will see a typical price range straight away.'));
+    var pts = h('ul', 'points');
+    ['Takes about two minutes', 'No obligation', 'Confirmed with a site visit before any work starts'].forEach(function (t) { var li = h('li'); li.appendChild(h('span', 'tick', '\u2713')); li.appendChild(document.createTextNode(t)); pts.appendChild(li); });
+    w.appendChild(pts);
+    w.appendChild(btn('Get my estimate', 'btn primary big', function () { view = 'details'; render(); }));
+    w.appendChild(h('p', 'fine', 'This is a rough guide price, not a fixed quote.'));
     finish(w);
   }
 
@@ -1250,6 +1257,7 @@ var ASK = {
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'cOk';
     ck.appendChild(cb); ck.appendChild(h('span', '', 'I am happy for ' + CONFIG.company.name + ' to contact me about this quote.'));
     form.appendChild(ck);
+    if (CONFIG.privacyUrl) { var pv = h('p', 'hint wide'); pv.appendChild(document.createTextNode('We use your details only to prepare and follow up this quote. See our ')); var pa = h('a', '', 'Privacy Policy'); pa.href = CONFIG.privacyUrl; pa.target = '_blank'; pa.rel = 'noopener'; pv.appendChild(pa); pv.appendChild(document.createTextNode('.')); form.appendChild(pv); }
     var err = h('p', 'err wide'); err.setAttribute('role', 'alert'); form.appendChild(err);
     var sub = h('button', 'btn primary big wide', 'Start my quote'); sub.type = 'submit'; form.appendChild(sub);
     w.appendChild(form);
@@ -1333,7 +1341,7 @@ var ASK = {
 
   function renderResult() {
     var w = wrap(); last = calcAll();
-    w.appendChild(h('h2', '', 'Your ballpark price'));
+    w.appendChild(h('h2', '', 'Your estimate'));
     w.appendChild(rangeNode());
     w.appendChild(h('p', 'mute', jobNames() + (last.spec ? ', ' + last.spec.toLowerCase() + ' finish' : '') + ' estimate.' + (last.note ? ' ' + last.note : '')));
     if (last.parts.length > 1) {
