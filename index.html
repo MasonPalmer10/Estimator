@@ -780,7 +780,7 @@ var ASK = {
   var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '';
   var saveFrom = '', basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
   var pending = [], linkedCur = false;
-  function restart() { clearTimeout(idleTimer); sentCount = 0; priceSeen = false; before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
+  function restart() { clearTimeout(idleTimer); startSent = false; sentCount = 0; priceSeen = false; before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
   function hasAccess(j) { return CONFIG.access.jobs.indexOf(j.id) > -1; }
   function accessAsked(j) { return basket.some(function (i) { return CONFIG.jobs[i].id !== j.id && hasAccess(CONFIG.jobs[i]); }); }
   function isFollowOn(j) { return basket.length > 0 && CONFIG.jobs[basket[0]].id !== j.id; }
@@ -1548,9 +1548,9 @@ var ASK = {
   function sendQuote(feedback, silent, keep) {
     var ep = CONFIG.formEndpoint; if (!enquiryOnly) last = calcAll();
     if (!ep) { if (!silent) sendState = ''; return; }
-    var abandoned = feedback === ABANDON, follow = sentCount > 0 && !abandoned;
-    sentCount++; if (!silent) sendState = 'sending';
-    var body = { email: contact.email, _replyto: contact.email, _subject: (follow ? 'UPDATE, customer has now confirmed: ' : '') + (enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + (abandoned ? ' (not confirmed)' : '') + (before && (before.lo !== last.lo || before.hi !== last.hi) ? ' (price amended) ' : ' ') + gbp(last.lo) + ' to ' + gbp(last.hi)),
+    var abandoned = feedback === ABANDON, started = feedback === STARTED, follow = sentCount > 0 && !abandoned && !started;
+    if (!started) sentCount++; if (!silent) sendState = 'sending';
+    var body = { email: contact.email, _replyto: contact.email, _subject: (started ? 'FIRST EMAIL, still choosing: ' : follow ? 'UPDATE, customer has now confirmed: ' : enquiryOnly ? '' : 'FINAL: ') + (enquiryOnly ? 'Website enquiry: other work' : 'Website quote: ' + jobNames() + (abandoned ? ' (not confirmed)' : '') + (before && (before.lo !== last.lo || before.hi !== last.hi) ? ' (price amended) ' : ' ') + gbp(last.lo) + ' to ' + gbp(last.hi)),
       name: contact.name, phone: contact.phone, postcode: contact.post, notes: contact.notes, message: ownerText(feedback) };
     body.subject = body._subject;
     Object.keys(CONFIG.formFields || {}).forEach(function (k) { body[k] = CONFIG.formFields[k]; });
@@ -1564,14 +1564,16 @@ var ASK = {
     } else opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal };
     if (keep) opts.keepalive = true;
     fetch(ep, opts)
-      .then(function (r) { clearTimeout(t); if (silent) { if (!r.ok) sentCount = Math.max(0, sentCount - 1); return; } sendState = r.ok ? 'sent' : 'failed'; if (view === 'result' || view === 'thanks') render(); })
-      .catch(function () { clearTimeout(t); if (silent) { sentCount = Math.max(0, sentCount - 1); return; } sendState = 'failed'; if (view === 'result' || view === 'thanks') render(); });
+      .then(function (r) { clearTimeout(t); if (silent) { if (!r.ok) { if (started) startSent = false; else sentCount = Math.max(0, sentCount - 1); } return; } sendState = r.ok ? 'sent' : 'failed'; if (view === 'result' || view === 'thanks') render(); })
+      .catch(function () { clearTimeout(t); if (silent) { if (started) startSent = false; else sentCount = Math.max(0, sentCount - 1); return; } sendState = 'failed'; if (view === 'result' || view === 'thanks') render(); });
   }
 
-  var sentCount = 0, idleTimer = null, priceSeen = false;
+  var sentCount = 0, idleTimer = null, priceSeen = false, startSent = false;
+  var STARTED = 'FIRST EMAIL: the customer has just finished their first job and is still choosing. They may add more work or change things. A FINAL email follows when they finish.';
   var ABANDON = 'Customer reached their price but did not press a button to confirm it (they stopped, or left the page). This is the last price they saw.';
   function pendingSend() { return priceSeen && sentCount === 0 && !enquiryOnly && basket.length > 0 && view !== 'thanks'; }
   function armIdle() {
+    if (view === 'more' && !startSent && !enquiryOnly && basket.length) { startSent = true; sendQuote(STARTED, true, false); }
     clearTimeout(idleTimer);
     if (view === 'result' || view === 'save') priceSeen = true;
     if (!pendingSend()) return;
