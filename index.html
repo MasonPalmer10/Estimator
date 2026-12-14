@@ -547,6 +547,49 @@ var CONFIG = {
       { kind: 'extra', id: 'plaster', label: 'Plastering and decorating inside', per: 'area', rate: [170, 250], link: { job: 'dec', scope: ['plaster', 'paint'] } },
       { kind: 'extra', id: 'plans', label: 'Planning and building regs', add: [500, 1500] } ] },
 
+    { id: 'heat', name: 'Heating: boiler and radiators', blurb: 'New boiler, hot water cylinder or radiators', min: 250, markup: 1.1, hook: 'heat',
+      scope: { q: 'What heating work do you need? Tick all that apply.', groups: [
+        { id: 'boiler', label: 'A new boiler', hint: 'Replace your boiler or change to a different type', fields: ['beds', 'baths', 'rads', 'cur', 'tank', 'loft', 'want', 'newcyl', 'flue', 'ctrl', 'flush', 'trv'] },
+        { id: 'radiators', label: 'New radiators', hint: 'Replace radiators, change their size or move them', fields: ['rn', 'rtype', 'rsize', 'rmove', 'rtrv'] } ] }, fields: [
+      { kind: 'pick', id: 'beds', label: 'Bedrooms', def: 2, options: [
+        { label: '1 bedroom or studio', add: [0, 0] }, { label: '2 bedrooms', add: [0, 0] }, { label: '3 bedrooms', add: [0, 0] },
+        { label: '4 bedrooms', add: [0, 0] }, { label: '5 or more bedrooms', add: [0, 0] } ] },
+      { kind: 'pick', id: 'baths', label: 'Bathrooms', def: 0, options: [
+        { label: '1 bathroom or shower room', add: [0, 0] }, { label: '2 bathrooms or en-suites', add: [0, 0] },
+        { label: '3 bathrooms or en-suites', add: [0, 0] }, { label: '4 or more', add: [0, 0] } ] },
+      { kind: 'qty', id: 'rads', label: 'Radiators in the house', unit: 'radiators', min: 3, max: 30, step: 1, def: 10 },
+      { kind: 'pick', id: 'cur', label: 'Your current boiler', def: 0, options: [
+        { label: 'Combi boiler', hint: 'Heats the water as you use it, no hot water tank', add: [0, 0] },
+        { label: 'System boiler', hint: 'A hot water cylinder in a cupboard, no tanks in the loft', add: [0, 0] },
+        { label: 'Regular (heat only) boiler', hint: 'A hot water cylinder and a water tank in the loft', add: [0, 0] },
+        { label: 'Back boiler behind a gas fire', add: [0, 0] },
+        { label: 'I am not sure', hint: 'No problem, two quick questions will work it out', add: [0, 0] } ] },
+      { kind: 'pick', id: 'tank', label: 'Hot water cylinder', def: 0, options: [
+        { label: 'Yes, there is a cylinder', add: [0, 0] }, { label: 'No, there is no cylinder', add: [0, 0] }, { label: 'I do not know', add: [0, 0] } ] },
+      { kind: 'pick', id: 'loft', label: 'Loft tank', def: 0, options: [
+        { label: 'Yes, there is a tank in the loft', add: [0, 0] }, { label: 'No tank in the loft', add: [0, 0] }, { label: 'I do not know', add: [0, 0] } ] },
+      { kind: 'pick', id: 'want', label: 'The new boiler', def: 3, options: [
+        { label: 'Combi boiler', hint: 'Hot water on demand with no tank. Best for one or two bathrooms', add: [0, 0] },
+        { label: 'System boiler with an unvented cylinder', hint: 'Mains pressure hot water to several bathrooms at once', add: [0, 0] },
+        { label: 'Regular boiler with a cylinder and loft tank', hint: 'Suits a home that already has this set up', add: [0, 0] },
+        { label: 'I am not sure, suggest one for me', hint: 'We pick the best type for your home', add: [0, 0] } ] },
+      { kind: 'extra', id: 'newcyl', label: 'A new hot water cylinder as well', add: [650, 1400] },
+      { kind: 'extra', id: 'flue', label: 'Moving the boiler to a new position', add: [700, 1600] },
+      { kind: 'extra', id: 'ctrl', label: 'A smart thermostat or new heating controls', add: [180, 420] },
+      { kind: 'extra', id: 'flush', label: 'A power flush of the heating system', per: 'rads', rate: [38, 58] },
+      { kind: 'extra', id: 'trv', label: 'New thermostatic valves on every radiator', per: 'rads', rate: [35, 70] },
+      { kind: 'qty', id: 'rn', label: 'Radiators to replace', unit: 'radiators', min: 1, max: 20, step: 1, def: 2 },
+      { kind: 'pickRate', id: 'rtype', label: 'Type of radiator', per: 'rn', def: 1, options: [
+        { label: 'Single panel convector', hint: 'Slim and affordable, a lower heat output', rate: [170, 300] },
+        { label: 'Double panel convector', hint: 'The standard choice, a good heat output', rate: [200, 380] },
+        { label: 'Designer radiator', hint: 'Flat panel, vertical or column. The price depends on the style', rate: [380, 850] } ] },
+      { kind: 'pickRate', id: 'rsize', label: 'Size of the new radiators', per: 'rn', def: 0, options: [
+        { label: 'The same size as the old ones', hint: 'The existing pipes stay as they are', rate: [0, 0] },
+        { label: 'Smaller than the old ones', hint: 'The pipes and brackets need altering', rate: [70, 160] },
+        { label: 'Bigger than the old ones', hint: 'The pipes and brackets need altering', rate: [90, 220] } ] },
+      { kind: 'qty', id: 'rmove', extra: true, label: 'Radiators moving to a new position', unit: 'radiators', min: 0, max: 20, step: 1, def: 0, rate: [220, 480] },
+      { kind: 'extra', id: 'rtrv', label: 'New thermostatic valves on the new radiators', per: 'rn', rate: [35, 70] } ] },
+
     { id: 'carp', name: 'Carpentry: doors, skirting, architrave', blurb: 'Internal doors, skirting, architrave, wardrobes', min: 200,
       scope: { q: 'What carpentry work do you need? Tick all that apply.', groups: [
         { id: 'doors', label: 'Internal doors', hint: 'Fitting or supplying and fitting, with frames and architrave if needed', fields: ['doors', 'dtype', 'bath', 'liner', 'arch', 'finish'] },
@@ -593,6 +636,45 @@ CONFIG.jobs.forEach(function (j) {
     { label: 'Skip on the road', hint: 'We work out how many skips you need', add: [0, 0] } ] });
 });
 
+
+/* ---- heating: boiler sizing and the price of changing boiler type ---- */
+var HEAT_BASE = { combi: [2300, 3600], system: [2500, 4000], regular: [2300, 4000] };
+var HEAT_MULT = [0.93, 1, 1.2];
+var HEAT_NAME = { combi: 'combi boiler', system: 'system boiler', regular: 'regular boiler', back: 'back boiler' };
+var HEAT_CONV = {
+  'system>combi': [900, 1700], 'regular>combi': [1000, 1900], 'back>combi': [1500, 2600],
+  'combi>system': [1100, 2000], 'regular>system': [900, 1700], 'back>system': [1900, 3200],
+  'combi>regular': [900, 1700], 'system>regular': [600, 1300], 'back>regular': [1700, 2900] };
+function heatCur(s) {
+  if (s.cur < 4) return ['combi', 'system', 'regular', 'back'][s.cur];
+  if (s.tank === 1) return 'combi';
+  if (s.tank === 0) return s.loft === 0 ? 'regular' : (s.loft === 1 ? 'system' : 'unknown');
+  return 'unknown';
+}
+function heatSize(s) {
+  var beds = [1, 2, 3, 4, 5][s.beds], baths = [1, 2, 3, 4][s.baths], rads = s.rads;
+  var band = (baths >= 3 || rads > 20 || beds >= 5) ? 2 : ((baths === 2 || rads > 10 || beds >= 3) ? 1 : 0);
+  var sys = Math.max(12, Math.ceil((rads * 1.5 + 3) / 3) * 3);
+  return { combiBand: band, combiKw: ['24 to 27', '28 to 34', '35 to 42'][band], sysKw: sys, sysBand: sys <= 18 ? 0 : (sys <= 30 ? 1 : 2), noCombi: baths >= 3 || beds >= 5 };
+}
+function heatWant(s, sz) { return s.want === 3 ? (sz.noCombi ? 'system' : 'combi') : ['combi', 'system', 'regular'][s.want]; }
+function heatHook(s, has, on) {
+  if (!on('boiler')) return null;
+  var out = { core: [], extra: [], note: '' }, sz = heatSize(s), cur = heatCur(s), want = heatWant(s, sz);
+  if (has('want') && has('beds') && has('baths') && has('rads')) {
+    var b = HEAT_BASE[want], m = HEAT_MULT[want === 'combi' ? sz.combiBand : sz.sysBand];
+    var kw = want === 'combi' ? sz.combiKw : 'about ' + sz.sysKw;
+    out.core.push({ label: 'New ' + HEAT_NAME[want] + ', supplied and fitted (' + kw + ' kW)', lo: b[0] * m, hi: b[1] * m });
+    if (want === 'combi' && sz.noCombi) out.note += 'With this many bathrooms a combi boiler may struggle to supply hot water to several taps at once. We would normally suggest a system boiler with an unvented cylinder, and we will talk this through with you.';
+    if (s.want === 3) out.note += (out.note ? ' ' : '') + 'We have priced a ' + HEAT_NAME[want] + (want === 'combi' ? ' of about ' + sz.combiKw + ' kW' : ' of about ' + sz.sysKw + ' kW') + ' as the best fit for your home.';
+  }
+  if (has('want') && has('cur') && cur !== want) {
+    if (cur === 'unknown') out.note += (out.note ? ' ' : '') + 'We will confirm what boiler and hot water system you have at the site visit.';
+    else { var cv = HEAT_CONV[cur + '>' + want]; if (cv) out.extra.push({ label: 'Changing from a ' + HEAT_NAME[cur] + ' to a ' + HEAT_NAME[want] + ' (pipework, cylinder or tank changes and making good)', lo: cv[0], hi: cv[1] }); }
+  }
+  if (has('want')) out.note += (out.note ? ' ' : '') + 'Boiler work is carried out by a Gas Safe registered engineer, and the price includes removing the old boiler and commissioning the new one. The boiler size is a guide that is confirmed at the survey.';
+  return out;
+}
 
 /* Wording of each question. Anything not listed here gets a sensible default. */
 var ASK = {
@@ -685,6 +767,23 @@ var ASK = {
   'cons.wcol': { q: 'What colour windows and doors would you like?', when: function (st) { return st.windows > 0 || !!st.doors; } },
   'gar.wcol': { q: 'What colour windows would you like?', when: function (st) { return st.windows > 0; } },
   'roof.gcol': { q: 'What colour fascias, soffits and guttering?', when: function (st) { return st.gutter > 0; } },
+  'heat.beds': { q: 'How many bedrooms does the property have?' },
+  'heat.baths': { q: 'How many bathrooms, shower rooms and en-suites are there?' },
+  'heat.rads': { q: 'How many radiators are there in the whole property?' },
+  'heat.cur': { q: 'What type of boiler do you have now?' },
+  'heat.tank': { q: 'Is there a hot water cylinder? It is a large tank, usually in an airing cupboard.', when: function (st) { return st.cur === 4; } },
+  'heat.loft': { q: 'Is there a small water tank in the loft?', when: function (st) { return st.cur === 4 && st.tank === 0; } },
+  'heat.want': { q: 'What would you like to replace it with?' },
+  'heat.newcyl': { q: 'Do you want a new hot water cylinder fitted as well?', when: function (st) { var c = heatCur(st), w = heatWant(st, heatSize(st)); return c === w && c !== 'combi'; } },
+  'heat.flue': { q: 'Does the boiler need to move to a different position?' },
+  'heat.ctrl': { q: 'Would you like a smart thermostat or new heating controls?' },
+  'heat.flush': { q: 'Would you like the heating system power flushed?' },
+  'heat.trv': { q: 'Would you like new thermostatic valves on every radiator?' },
+  'heat.rn': { q: 'How many radiators do you want to replace?' },
+  'heat.rtype': { q: 'What type of radiator would you like?' },
+  'heat.rsize': { q: 'Will the new radiators be the same size as the old ones?' },
+  'heat.rmove': { q: 'How many radiators are moving to a different position?' },
+  'heat.rtrv': { q: 'Do you want new thermostatic valves on the new radiators?' },
   'carp.doors': { q: 'How many internal doors do you need?' },
   'carp.dtype': { q: 'What do you need for the doors?', when: function (st) { return st.doors > 0; } },
   'carp.bath': { q: 'How many of them are bathroom or WC doors? (they need a privacy lock and extra fitting)', when: function (st) { return st.doors > 0; } },
@@ -846,6 +945,11 @@ var ASK = {
         }
       }
     });
+    var hnote = '';
+    if (j.hook === 'heat') {
+      var hk = heatHook(s, function (id) { return !part || partialIds.indexOf(id) > -1; }, function (g) { return s._scope.indexOf(g) > -1; });
+      if (hk) { hk.core.forEach(function (l) { core.push(l); }); hk.extra.forEach(function (l) { extra.push(l); }); hnote = hk.note; }
+    }
     if (j.skip && s.skipAccess > 0 && !part && !s._linked) {
       var q = 0; j.skip.basis.forEach(function (id) { q += s[id] || 0; });
       var yards = q * j.skip.yd;
@@ -870,6 +974,7 @@ var ASK = {
     extra.forEach(function (l) { levels.forEach(function (lv) { if (l.fid && lv.applies && lv.applies.indexOf(l.fid) > -1) { l.lo *= lv.mult; l.hi *= lv.mult; } }); });
     var af = areaFactor();
     if (af !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) { l.lo *= af; l.hi *= af; } });
+    if (j.markup && j.markup !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) { l.lo *= j.markup; l.hi *= j.markup; } });
     if (CONFIG.lowFactor && CONFIG.lowFactor !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) l.lo *= CONFIG.lowFactor; });
     if (hasAccess(j) && s0.access != null) {
       var am = 1, fa = find(j, 'access'), fp = find(j, 'park');
@@ -889,6 +994,7 @@ var ASK = {
     if (hi > mx) { hi = mx; note = 'Projects above ' + gbp(mx) + ' need a site visit for an accurate price.'; }
     if (lo > hi) lo = hi;
     if (contact.use === 'Commercial') note += (note ? ' ' : '') + 'Includes an allowance for commercial site requirements (CDM).';
+    if (hnote) note += (note ? ' ' : '') + hnote;
     return { lines: lines, lo: snap(lo, false), hi: snap(hi, true), spec: specLabel, note: note };
   }
 
@@ -967,6 +1073,7 @@ var ASK = {
     'wall.type': 1, 'wall.plaster': 1, 'wall.paint': 1, 'wall.floor': 1, 'chi.scope': 1, 'chi.plaster': 1, 'rew.scope': 1, 'rew.plaster': 1, 'rew.ev': 1, 'rew.outside': 1, 'win.frame': 1, 'win.wcol': 1, 'win.bifold': 1, 'win.pdoor': 1,
     'drv.surface': 1, 'drv.old': 1, 'drv.kerb': 1, 'drv.drain': 1, 'gr.spec': 1, 'gr.clad': 1, 'gr.doors': 1, 'gr.wc': 1, 'gr.heat': 1, 'por.type': 1, 'por.fdoor': 1, 'por.tile': 1,
     'ext.wcol': 1, 'ext.gcol': 1, 'loft.wcol': 1, 'cons.wcol': 1, 'gar.wcol': 1, 'roof.gcol': 1, 'gr.wcol': 1, 'por.wcol': 1,
+    'heat.rtype': 1, 'heat.rsize': 1, 'heat.flue': 1, 'heat.ctrl': 1, 'heat.flush': 1, 'heat.trv': 1, 'heat.rtrv': 1, 'heat.newcyl': 1,
     'carp.dtype': 1, 'carp.liner': 1, 'carp.arch': 1, 'carp.finish': 1, 'carp.stype': 1, 'carp.sold': 1, 'carp.spaint': 1, 'carp.ward': 1,
     'gar.front': 1, 'gar.windows': 1, 'gar.lights': 1, 'gar.floor': 1, 'gar.paint': 1, 'gar.door': 1, 'gar.wc': 1, 'gar.ufh': 1, 'gar.heat': 1 };
   var cands = [];
@@ -1111,6 +1218,7 @@ var ASK = {
     'ext.gutter': [[8, 'the front of a small house'], [16, 'the front and back of a small house'], [30, 'around a small semi-detached house'], [999, 'around a large house']],
     'roof.gutter': [[8, 'the front of a small house'], [16, 'the front and back of a small house'], [30, 'around a small semi-detached house'], [999, 'around a large house']],
     'drv.edge': [[10, 'one side of a patio'], [20, 'two sides of a medium patio'], [40, 'the edge of a typical drive'], [999, 'a large drive or patio']],
+    'heat.rads': [[5, 'a flat or a small house'], [10, 'a typical 3 bed house'], [15, 'a larger family house'], [999, 'a large house']],
     'carp.doors': [[1, 'a single door'], [4, 'the doors of a flat or a couple of rooms'], [9, 'the internal doors of a typical 3-bed house'], [14, 'the doors of a larger house'], [999, 'a very large house']],
     'carp.skirt': [[12, 'one average bedroom'], [25, 'two bedrooms'], [50, 'a floor of a small house'], [999, 'most of a house']],
     'carp.bath': [[1, 'one bathroom door'], [2, 'a bathroom and a WC'], [999, 'several bathrooms']],
