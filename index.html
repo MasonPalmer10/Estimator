@@ -92,6 +92,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .notice h3{margin:0 0 6px;font-size:1rem}
 .notice p{margin:0 0 8px;font-size:.92rem;line-height:1.45}
 .notice p:last-child{margin-bottom:0}
+.tip{background:var(--soft);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:.92rem;line-height:1.4;margin:0 0 14px}
 .stick{position:sticky;top:0;z-index:2;background:var(--card);padding:10px 0;margin-top:6px;border-bottom:1px solid var(--line)}
 .copybox{width:100%;margin-top:12px;font:inherit;font-size:.9rem;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px}
 .est{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:8px;padding:10px 14px;margin:0 0 18px;font-variant-numeric:tabular-nums}
@@ -134,9 +135,18 @@ var FLOOR_TYPES = [
 ];
 var BATH_SAN = [
   { label: 'Customer supplies their own', add: [0, 0] },
-  { label: 'Standard range', hint: 'About £2,500 to £3,000', add: [2500, 3000] },
-  { label: 'Mid-range', hint: 'About £4,000', add: [3500, 4500] },
-  { label: 'High-end', hint: 'From £8,000, up to £15,000 or more', add: [8000, 15000] } ];
+  { label: 'Standard range', sup: true, add: [2500, 3000] },
+  { label: 'Mid-range', sup: true, add: [3500, 4500] },
+  { label: 'High-end', sup: true, more: true, add: [8000, 15000] } ];
+/* How the suite supply cost grows with the room: a typical 5 m2 bathroom is 1, a bigger room has a bigger suite. */
+function supplyScale(sizeId, typeId) {
+  return function (st) {
+    var a = st[sizeId] || 5, f = Math.max(0.5, Math.min(1.5, 0.45 + 0.11 * a));
+    if (typeId && st[typeId] === 0) f *= 0.4; /* a cloakroom or WC only needs a toilet and basin */
+    return f;
+  };
+}
+function r50(x) { return Math.round(x / 50) * 50; }
 var BATH_WALL = [
   { label: 'Tiled walls and floor', hint: 'Tiling labour. Tiles are extra', rate: [235, 235] },
   { label: 'Waterproof aqua panels on the walls', hint: 'Panels supplied and fitted, with a tiled floor', rate: [300, 420] } ];
@@ -149,7 +159,7 @@ function bathFollow(p, after, per, withSize) {
   var f = [], prev = after;
   function add(o) { o.after = prev; prev = o.id; f.push(o); }
   if (withSize) { add({ kind: 'qty', id: p + 'size', label: 'Bathroom floor area', unit: 'm²', min: 2, max: 12, step: 1, def: 4 }); per = p + 'size'; }
-  add({ kind: 'pick', id: p + 'san', label: 'Sanitaryware (bath, shower, toilet, basin)', def: 1, options: BATH_SAN });
+  add({ kind: 'pick', id: p + 'san', label: 'Sanitaryware (bath, shower, toilet, basin)', def: 1, scale: supplyScale(p + 'size', null), options: BATH_SAN });
   add({ kind: 'pickRate', id: p + 'wall', extra: true, label: 'Wall finish', per: per, def: 0, options: BATH_WALL });
   add({ kind: 'pickRate', id: p + 'tiles', extra: true, label: 'Tile supply', per: per, def: 0, options: BATH_TILES });
   return f;
@@ -240,6 +250,8 @@ var CONFIG = {
       { label: 'Free street parking close by', mult: 1 },
       { label: 'Permit, paid or restricted parking', hint: 'Permits or parking charges may be needed', mult: 1.04 },
       { label: 'Very limited, we would have to park some distance away', hint: 'Off-site parking and extra carrying', mult: 1.08 } ] },
+  maxRatio: 1.4, /* the high price is never more than this many times the low price. A range wider than this is pulled in equally from both ends. Set to 0 to switch off. */
+  narrow: 0.15, /* pulls every range together: the low end goes up and the high end comes down by this share of the gap (0.15 = a 30% narrower range). Set to 0 to switch off. */
   lowFactor: 0.85, /* the low end of every price range is multiplied by this (0.85 = 15% lower). Set to 1 to switch off. */
   note: 'Prices are plus VAT and exclude planning and party wall fees and any hidden defects found on site. Windows, rooflights, roof covering, flooring, kitchens and tile supply are not included unless you chose them in your answers. A site visit confirms the final price.',
   minimum: 250,
@@ -377,11 +389,7 @@ var CONFIG = {
         { label: 'Family bathroom', rate: [900, 1400] },
         { label: 'En-suite', rate: [900, 1400] },
         { label: 'Wet room', rate: [1300, 2000] } ] },
-      { kind: 'pick', id: 'sanitary', label: 'Sanitaryware (bath, shower, toilet, basin)', def: 1, options: [
-        { label: 'Customer supplies their own', add: [0, 0] },
-        { label: 'Standard range', hint: 'About £2,500 to £3,000', add: [2500, 3000] },
-        { label: 'Mid-range', hint: 'About £4,000', add: [3500, 4500] },
-        { label: 'High-end', hint: 'From £8,000, up to £15,000 or more', add: [8000, 15000] } ] },
+      { kind: 'pick', id: 'sanitary', label: 'Sanitaryware (bath, shower, toilet, basin)', def: 1, scale: supplyScale('area', 'type'), options: BATH_SAN },
       { kind: 'pickRate', id: 'wall', extra: true, label: 'Wall finish', per: 'area', def: 0, options: BATH_WALL },
       { kind: 'pickRate', id: 'tiles', extra: true, label: 'Tile supply', per: 'area', def: 0, options: BATH_TILES },
       { kind: 'extra', id: 'ufh', label: 'Underfloor heating', per: 'area', rate: [100, 160] },
@@ -876,10 +884,10 @@ var ASK = {
 };
 
 (function () {
-  var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '', sendErr = '';
+  var state = {}, cur = -1, view = 'intro', qi = 0, last = null, sendState = '', sendErr = '', tipKey = '', TIP_TEXT = 'You do not have to decide for certain. On your final screen you can change this choice and watch the price update live.';
   var saveFrom = '', basket = [], calcOpts = { first: true }, enquiryOnly = false, returnTo = '';
   var pending = [], linkedCur = false;
-  function restart() { clearTimeout(idleTimer); startSent = false; sentCount = 0; priceSeen = false; before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
+  function restart() { tipKey = ''; clearTimeout(idleTimer); startSent = false; sentCount = 0; priceSeen = false; before = null; pending = []; linkedCur = false; basket = []; cur = -1; enquiryOnly = false; quoteRef = ''; returnTo = ''; sendState = ''; view = 'job'; }
   function hasAccess(j) { return CONFIG.access.jobs.indexOf(j.id) > -1; }
   function accessAsked(j) { return basket.some(function (i) { return CONFIG.jobs[i].id !== j.id && hasAccess(CONFIG.jobs[i]); }); }
   function isFollowOn(j) { return basket.length > 0 && CONFIG.jobs[basket[0]].id !== j.id; }
@@ -928,7 +936,8 @@ var ASK = {
         (f.extra ? extra : core).push({ fid: f.id, q: s[f.id], label: f.label + ' (' + s[f.id] + ' ' + unitFor(s[f.id], f.unit) + ')', lo: s[f.id] * f.rate[0], hi: s[f.id] * f.rate[1] });
       else if (f.kind === 'pick') {
         var o = f.options[s[f.id]];
-        if (o.add[1] > 0) (f.core ? core : extra).push({ label: o.label, lo: o.add[0], hi: o.add[1] });
+        var sc0 = f.scale ? f.scale(s) : 1;
+        if (o.add[1] > 0) (f.core ? core : extra).push({ label: o.label, lo: o.add[0] * sc0, hi: o.add[1] * sc0 });
       } else if (f.kind === 'pickRate') {
         var o2 = f.options[s[f.id]], q = s[f.per], u = find(j, f.per);
         var plo, phi;
@@ -976,6 +985,7 @@ var ASK = {
     if (af !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) { l.lo *= af; l.hi *= af; } });
     if (j.markup && j.markup !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) { l.lo *= j.markup; l.hi *= j.markup; } });
     if (CONFIG.lowFactor && CONFIG.lowFactor !== 1) core.concat(extra).forEach(function (l) { if (!l.fixed) l.lo *= CONFIG.lowFactor; });
+    if (CONFIG.narrow) core.concat(extra).forEach(function (l) { if (!l.fixed && l.hi > l.lo) { var d = (l.hi - l.lo) * CONFIG.narrow; l.lo += d; l.hi -= d; } });
     if (hasAccess(j) && s0.access != null) {
       var am = 1, fa = find(j, 'access'), fp = find(j, 'park');
       if (!part || partialIds.indexOf('access') > -1) am *= fa.options[s0.access].mult;
@@ -993,6 +1003,7 @@ var ASK = {
     if (hi < mn) hi = mn;
     if (hi > mx) { hi = mx; note = 'Projects above ' + gbp(mx) + ' need a site visit for an accurate price.'; }
     if (lo > hi) lo = hi;
+    if (CONFIG.maxRatio && lo > 0 && hi > lo * CONFIG.maxRatio) { var mid2 = (lo + hi) / 2; lo = 2 * mid2 / (1 + CONFIG.maxRatio); hi = lo * CONFIG.maxRatio; }
     if (contact.use === 'Commercial') note += (note ? ' ' : '') + 'Includes an allowance for commercial site requirements (CDM).';
     if (hnote) note += (note ? ' ' : '') + hnote;
     return { lines: lines, lo: snap(lo, false), hi: snap(hi, true), spec: specLabel, note: note };
@@ -1054,7 +1065,8 @@ var ASK = {
     if (f.kind === 'extra') return 'Would you like ' + f.label.charAt(0).toLowerCase() + f.label.slice(1) + '?';
     return f.label + '?';
   }
-  function subText(o, f) {
+  function subText(o, f, j) {
+    if (o.sup && f.scale && j) { var sc = f.scale(state[j.id]); return 'Supply only, about ' + gbp(r50(o.add[0] * sc)) + ' to ' + gbp(r50(o.add[1] * sc)) + (o.more ? ' or more' : '') + ' for a room your size'; }
     if (o.hint) return (CONFIG.showRates || !/£/.test(o.hint)) ? o.hint : '';
     if (o.mult && o.mult !== 1 && CONFIG.showRates) return (o.mult > 1 ? '+' : '-') + Math.abs(Math.round((o.mult - 1) * 100)) + '% on the ' + (f.applies ? 'tiling ' : '') + 'price';
     return '';
@@ -1280,6 +1292,8 @@ var ASK = {
       }
     }
     w.appendChild(h('h2', '', askText(j, f)));
+    var qk = j.id + '.' + f.id;
+    if ((f.kind === 'pick' || f.kind === 'pickRate') && SAVE[qk] && !/col$/.test(f.id) && (!tipKey || tipKey === qk)) { tipKey = qk; w.appendChild(h('p', 'tip', TIP_TEXT)); }
 
     if (f.kind === 'scope') {
       var sl = h('div', 'opts'), nb;
@@ -1319,7 +1333,7 @@ var ASK = {
       f.options.forEach(function (o, i) {
         var b = h('button', 'opt' + (s[f.id] === i ? ' on' : '')); b.type = 'button';
         b.appendChild(h('b', '', o.label));
-        var sub = subText(o, f); if (sub) b.appendChild(h('small', '', sub));
+        var sub = subText(o, f, j); if (sub) b.appendChild(h('small', '', sub));
         b.onclick = function () { s[f.id] = i; next(); };
         list.appendChild(b);
       });
@@ -1580,7 +1594,7 @@ var ASK = {
         f.options.forEach(function (o, i) {
           var b = h('button', 'opt' + (s[f.id] === i ? ' on' : '')); b.type = 'button';
           b.appendChild(h('b', '', o.label));
-          var sub = subText(o, f); if (sub) b.appendChild(h('small', '', sub));
+          var sub = subText(o, f, j); if (sub) b.appendChild(h('small', '', sub));
           b.onclick = function () { s[f.id] = i; render(); window.scrollTo(0, y); };
           list.appendChild(b);
         });
